@@ -14,3 +14,16 @@
 !gallery/ZiliQiu1.jpeg
 !gallery/logos/
 !gallery/logos/*
+# writing: the sources the online editor saves, and what turns them into pages
+!writing.py
+!.pages.yml
+!.github/
+!.github/**
+!posts/
+!posts/**
+!notes/
+!notes/**
+!media/
+!media/**
+posts/_template.md
+.DS_Store
