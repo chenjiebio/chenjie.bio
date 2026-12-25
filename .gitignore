@@ -1,0 +1,16 @@
+# Public repository: ignore everything, then allow only what the website needs
+*
+!.gitignore
+!.nojekyll
+!CNAME
+!index.html
+!cv.html
+!publications.html
+!gallery/
+!gallery/chenjie.jpg
+!gallery/JoshuaGrover1.jpeg
+!gallery/JoshuaGrover2.jpeg
+!gallery/JoshuaGrover3.jpeg
+!gallery/ZiliQiu1.jpeg
+!gallery/logos/
+!gallery/logos/*
