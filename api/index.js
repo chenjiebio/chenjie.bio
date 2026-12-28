@@ -82,13 +82,57 @@ document.currentScript.previousElementSibling.addEventListener('submit',async e=
  catch(err){out.textContent=err.message||'Something went wrong. Please try again.'}});
 </script><!--/subscribe-->`;
 
+/* Bilingual articles: an entry may carry a second version, entry.zh = { title, sub, html } (written by bilingual.mjs).
+   The main fields are the English one, which is the default. Only such articles get a language switch. */
+const LANGS = {
+  en: { code: 'en', name: 'English', back: '← Blog', date: d => long(d) },
+  zh: { code: 'zh-CN', name: '中文', back: '← 博客', date: d => d.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日') },
+};
+const LANG_CSS = `.posthead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}.post .posthead .cap{margin:0}.lang{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff}.lang a{font:500 .8rem/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;padding:9px 16px;border-radius:999px;color:var(--berry)}.lang a:hover{background:var(--line)}.lang a[aria-current]{background:var(--berry);color:#fff}.lang a:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+main.post:lang(zh){font-family:Inter,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC",sans-serif;line-height:1.95;line-break:strict}
+.post:lang(zh) h1,.post:lang(zh) h2{letter-spacing:0;line-height:1.4;text-wrap:balance}.post:lang(zh) h2{font-family:Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC",SimSun,serif}.post:lang(zh) figcaption{font-family:Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;line-height:1.7}.post:lang(zh) .cap{letter-spacing:.08em}.post:lang(zh) .subscribe{line-height:1.6}`;
+function bilingualPage(req, res, e) {
+  const id = e.id, asked = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
+  /* every address that shows a version names it, so links can be shared and Back returns to what was on screen */
+  if (!asked) {
+    const saved = /(?:^|;\s*)lang=(en|zh)\b/.exec(req.headers.cookie || '')?.[1];
+    res.setHeader('Location', `/blog/${id}?lang=${saved || 'en'}`);
+    return res.status(302).end();
+  }
+  res.setHeader('Set-Cookie', `lang=${asked}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
+  const v = asked === 'en' ? e : e.zh, L = LANGS[asked], url = `https://chenjie.bio/blog/${id}?lang=`;
+  const desc = v.sub || plain(v.html).slice(0, 160);
+  const sw = Object.entries(LANGS).map(([k, l]) => `<a href="/blog/${id}?lang=${k}" lang="${l.code}" hreflang="${l.code}"${k === asked ? ' aria-current="page"' : ''}>${l.name}</a>`).join('');
+  const body = `<div class="posthead"><p class="cap">${L.date(e.date)}</p><div class="lang" role="group" aria-label="${asked === 'en' ? 'Language' : '语言'}">${sw}</div></div>
+<h1>${esc(v.title)}</h1>${v.sub ? `<p style="font-size:1.3rem;color:var(--mute)">${esc(v.sub)}</p>` : ''}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
+${v.html}
+<p class="tags">${tagLinks(e)}</p>
+<p><a href="/blog">${L.back}</a></p>`;
+  const meta = `<meta name="description" content="${esc(desc)}">
+<meta property="og:title" content="${esc(v.title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${url}${asked}">
+<link rel="canonical" href="${url}${asked}">
+<link rel="alternate" hreflang="en" href="${url}en">
+<link rel="alternate" hreflang="zh-CN" href="${url}zh">
+<link rel="alternate" hreflang="x-default" href="${url}en">
+<style>${LANG_CSS}</style>`;
+  return res.send(page(v.title, body, 'post', true, { code: L.code, meta }));
+}
+
 /* public pages borrow the head and the bar of the homepage */
-function page(title, body, cls = 'post', sub = true) {
+function page(title, body, cls = 'post', sub = true, lang) {
   const home = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
   const head = home.slice(0, home.indexOf('</head>')).replace(/<meta (name="description"|property="og:)[^>]*>\n|<script type="application\/ld\+json">.*?<\/script>\n/g, '').replace(/<title>.*?<\/title>/, () => `<title>${esc(title)} · Chenjie Shen</title>`);
   const nav = /<nav>[\s\S]*?<\/nav>/.exec(home)[0].replaceAll('href="#"', 'href="/"').replaceAll('href="#', 'href="/#')
     .replace(' style="display:none"', process.env.ANTHROPIC_API_KEY ? '' : ' style="display:none"');
-  return `${head}<style>.post .rows img{display:block;max-width:min(100%,460px);margin-top:10px}.post .rows p{margin:0 0 8px}.post p.small{font-size:.86em;color:var(--mute)}.post p.large{font-size:1.3em;line-height:1.6}.post figure{margin:28px 0}.post figure img{margin:0 auto}.post figcaption{text-align:center;color:var(--mute);font-size:.9rem;margin-top:8px}.post figcaption:empty{display:none}.post iframe{width:100%;aspect-ratio:16/9;border:0}.post .cover{width:100%;margin:8px 0 24px}.tags a{margin-right:12px;color:var(--berry)}</style></head>\n<body>\n${nav}\n<main class="${cls}">\n${body}\n${sub ? SUBSCRIBE : ''}\n</main>\n</body>\n</html>`;
+  const html = `${head}<style>.post .rows img{display:block;max-width:min(100%,460px);margin-top:10px}.post .rows p{margin:0 0 8px}.post p.small{font-size:.86em;color:var(--mute)}.post p.large{font-size:1.3em;line-height:1.6}.post figure{margin:28px 0}.post figure img{margin:0 auto}.post figcaption{text-align:center;color:var(--mute);font-size:.9rem;margin-top:8px}.post figcaption:empty{display:none}.post iframe{width:100%;aspect-ratio:16/9;border:0}.post .cover{width:100%;margin:8px 0 24px}.tags a{margin-right:12px;color:var(--berry)}</style></head>\n<body>\n${nav}\n<main class="${cls}">\n${body}\n${sub ? SUBSCRIBE : ''}\n</main>\n</body>\n</html>`;
+  if (!lang) return html;
+  /* the bar and the subscribe box stay in English and say so */
+  return html.replace('<html lang="en">', () => `<html lang="${lang.code}">`)
+    .replace('</head>', () => `${lang.meta}\n</head>`)
+    .replace('<nav', '<nav lang="en"')
+    .replace('<form class="subscribe"', '<form lang="en" class="subscribe"');
 }
 
 async function blog(req, res) {
@@ -100,6 +144,7 @@ async function blog(req, res) {
   if (id) {
     const e = all.find(x => x.id === id && x.kind === 'post');
     if (!e) return res.status(404).send(page('Not found', '<h1>Not found</h1><p><a href="/blog">← Blog</a></p>'));
+    if (e.zh) return bilingualPage(req, res, e);
     return res.send(page(e.title, `<p class="cap">${long(e.date)}</p>\n<h1>${esc(e.title)}</h1>${e.sub ? `<p style="font-size:1.3rem;color:var(--mute)">${esc(e.sub)}</p>` : ''}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n<p><a href="/blog">← Blog</a></p>`));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
@@ -339,8 +384,12 @@ export default async function handler(req, res) {
       };
       if (!entry.draft && kind === 'post' && !entry.title) return res.status(400).json({ error: 'An article needs a title' });
       if (!entry.draft && !plain(entry.html) && !/<(img|iframe)/.test(entry.html)) return res.status(400).json({ error: 'Nothing written yet' });
+      /* the editor only shows the English version: carry the Chinese one over */
+      const stored = await read(`entries/${entry.id}.json`);
+      const zh = stored && JSON.parse(stored).zh;
+      if (zh) entry.zh = zh;
       /* before a published piece changes, keep the version that is being replaced */
-      const before = entry.draft ? null : await read(`entries/${entry.id}.json`);
+      const before = entry.draft ? null : stored;
       if (before && !JSON.parse(before).draft) await put(`history/${entry.id}/${Date.now()}.json`, before, { access: 'private', contentType: 'application/json' });
       await put(`entries/${entry.id}.json`, JSON.stringify(entry), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
       return res.json(entry);

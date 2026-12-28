@@ -20,6 +20,8 @@
 !gallery/logos/*
 # writing: the sources the online editor saves, and what turns them into pages
 !writing.py
+# publishes an article with an English and a Chinese version
+!bilingual.mjs
 !.pages.yml
 !.github/
 !.github/**
