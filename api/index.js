@@ -90,21 +90,18 @@ const LANGS = {
   en: { code: 'en', name: 'English', back: '← Blog', date: d => long(d) },
   zh: { code: 'zh-CN', name: '中文', back: '← 博客', date: d => d.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日') },
 };
-const LANG_CSS = `.posthead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}.post .posthead .cap{margin:0}.lang{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff}.lang a{font:500 .8rem/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;padding:9px 16px;border-radius:999px;color:var(--berry)}.lang a:hover{background:var(--line)}.lang a[aria-current]{background:var(--berry);color:#fff}.lang a:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
-.post h1,.post h2{text-wrap:balance}.post p{text-wrap:pretty}.post .ph{display:inline-block}
+const LANG_CSS = `.post h1,.post h2{text-wrap:balance}.post p{text-wrap:pretty}.post .ph{display:inline-block}
 main.post:lang(zh){font-family:Inter,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC",sans-serif;font-weight:400;font-size:clamp(1.0625rem,.98rem + .35vw,1.125rem);line-height:1.9;line-break:strict;text-spacing-trim:trim-start;text-autospace:normal}
-.post:lang(zh) h1,.post:lang(zh) h2{font-family:Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC",SimSun,serif;letter-spacing:0;line-break:strict}
-.post:lang(zh) h1{font-size:clamp(1.75rem,8.4vw,2.9rem);font-weight:600;line-height:1.35;margin:18px 0 28px}.post:lang(zh) h1 .main{display:block}.post:lang(zh) h1 .rest{display:block;font-size:.68em;font-weight:400;line-height:1.6;margin-top:.3em}
+.post:lang(zh) h2{font-family:Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC",SimSun,serif;letter-spacing:0;line-break:strict}
 .post:lang(zh) h2{font-size:clamp(1.45rem,1.2rem + 1.1vw,1.75rem);font-weight:600;line-height:1.5;margin:2.6em 0 .8em}
-.post:lang(zh) p{margin-bottom:1.3em}.post:lang(zh) p.dek{text-wrap:balance;line-height:1.8}.post:lang(zh) .nw{white-space:nowrap}
+.post:lang(zh) p{margin-bottom:1.3em}.post:lang(zh) .nw{white-space:nowrap}
 .post:lang(zh) figcaption{font-family:Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:.875rem;line-height:1.7;text-wrap:balance}.post:lang(zh) .cap{letter-spacing:.08em}
-.post:lang(en) h1{font-size:clamp(2.1rem,4vw,2.6rem);line-height:1.1}@media(max-width:500px){.post:lang(zh) p.dek{font-size:1.1em!important}}
 .post:lang(zh) .subscribe{line-height:1.6}`;
 /* Titles break between phrases, not inside them: each run up to a punctuation mark is kept together when it fits.
    A title with a colon gets the part before it on its own line and the rest as a second, smaller one. */
 const phrases = t => t.split(/(?<=[：，。？！；][”’」』》）]*)(?![：，。？！；”’」』》）])/).filter(Boolean).map(p => `<span class="ph">${p}</span>`).join('');
 const zhTitle = t => { const m = /^(.+?：)(.+)$/.exec(t); return m ? `<span class="main">${m[1]}</span><span class="rest">${phrases(m[2])}</span>` : phrases(t); };
-const enTitle = t => t.split(/(?<=:) /).map(p => `<span class="ph">${p}</span>`).join(' ');
+const enTitle = t => { const m = /^(.+?): (.+)$/.exec(t); return m ? `<span class="main">${m[1]}<span class="vh">:</span></span> <span class="rest">${m[2]}</span>` : t; };
 /* headings break by phrase, and a paragraph never ends on a line of one to three characters */
 const zhBody = html => html.replace(/<h([23])>([^<]*)<\/h\1>/g, (_, n, t) => `<h${n}>${phrases(t)}</h${n}>`)
   .replace(/(?:[\u4e00-\u9fff][，、：；]?){3}[\u4e00-\u9fff][。？！”]*(?=<\/p>)/g, '<span class="nw">$&</span>');
@@ -118,10 +115,9 @@ async function bilingualPage(req, res, e) {
   }
   res.setHeader('Set-Cookie', `lang=${asked}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
   const v = asked === 'en' ? e : e.zh, L = LANGS[asked], url = `https://chenjie.bio/blog/${id}?lang=`;
-  const sw = Object.entries(LANGS).map(([k, l]) => `<a href="/blog/${id}?lang=${k}" lang="${l.code}" hreflang="${l.code}"${k === asked ? ' aria-current="page"' : ''}>${l.name}</a>`).join('');
-  const top = await topStrip(e, asked);
-  const body = `<div class="posthead"><p class="cap">${L.date(e.date)}</p><div class="lang" role="group" aria-label="${asked === 'en' ? 'Language' : '语言'}">${sw}</div></div>
-<h1>${asked === 'zh' ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>${v.sub ? `<p class="dek" style="font-size:1.3em;color:var(--mute)">${asked === 'zh' ? phrases(esc(v.sub)) : esc(v.sub)}</p>` : ''}${top}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
+  const links = Object.entries(LANGS).filter(([k]) => k === 'en' || e[k]).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog/${id}?lang=${k}`, current: k === asked }));
+  const head = await articleHead(e, v, asked, L.date(e.date), links);
+  const body = `${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
 ${asked === 'zh' ? zhBody(v.html) : v.html}
 <p class="tags">${tagLinks(e)}</p>
 ${shareRow(url + asked, v.title, asked === 'zh')}
@@ -244,10 +240,13 @@ function cardData(e, asked, index) {
     excerpt: v.sub || unesc(plain(v.html)).slice(0, 220), cover: listen.cover(e.id, lang, v.title), audio: index[`${e.id}-${lang}`] };
 }
 const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
-/* the cover strip at the top of an article, and the player if there is something to play */
-async function topStrip(e, lang) {
-  const p = cardData(e, lang, await listen.audioIndex(read)), html = listen.strip(p, menuFor(p));
-  return html && html + listen.cardAssets() + (p.audio ? listen.playerAssets() : '') + '\n';
+/* the head of an article: date (and language), title, standfirst, one quiet line of actions; then the player if needed */
+async function articleHead(e, v, lang, date, links) {
+  const p = cardData(e, lang, await listen.audioIndex(read)), zh = lang === 'zh';
+  return `<header class="arthead"><div class="arttop"><p class="cap">${date}</p>${links ? listen.langMenu(lang, links) : ''}</div>
+<h1>${zh ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>${v.sub ? `<p class="dek">${zh ? phrases(esc(v.sub)) : esc(v.sub)}</p>` : ''}
+${listen.actions(p, menuFor(p))}</header>${listen.cardAssets()}${p.audio ? listen.playerAssets() : ''}
+`;
 }
 
 /* public pages borrow the head and the bar of the homepage */
@@ -275,9 +274,9 @@ async function blog(req, res) {
     const e = all.find(x => x.id === id && x.kind === 'post');
     if (!e) return res.status(404).send(page('Not found', '<h1>Not found</h1><p><a href="/blog">← Blog</a></p>'));
     if (e.zh) return await bilingualPage(req, res, e);
-    const url = `${SITE}/blog/${e.id}`, zh = isZh(e), top = await topStrip(e, zh ? 'zh' : 'en');
-    const meta = await previewTags(e, e, url, zh);
-    return res.send(page(e.title, `<p class="cap">${long(e.date)}</p>\n<h1>${esc(e.title)}</h1>${e.sub ? `<p style="font-size:1.3rem;color:var(--mute)">${esc(e.sub)}</p>` : ''}${top}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`, 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
+    const url = `${SITE}/blog/${e.id}`, zh = isZh(e);
+    const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
+    return res.send(page(e.title, `${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`, 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';

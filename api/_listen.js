@@ -26,10 +26,13 @@ export async function audioIndex(read) {
 
 const svg = (d, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"${cls}><path d="${d}"/></svg>`;
 const PLAY = svg('M8 5.5v13l11-6.500z', ' class="i-play"'), PAUSE = svg('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', ' class="i-pause"');
-const SHARE = svg('M12 15V3.500M8 7l4-4 4 4M8 10.500H6v10h12v-10h-2', ' class="line"');
+const line = d => svg(d, ' class="line"');
+const SHARE = line('M12 15V3.500M8 7l4-4 4 4M8 10.500H6v10h12v-10h-2');
+const GLOBE = line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9s.5-6 3.500-9');
+const TICK = line('M5 12.500 10 17.500 19 7');
 const TEXT = {
-  en: { share: 'Share', play: 'Play', listen: 'Listen', min: n => `${n} min`, other: '中文', otherCode: 'zh-CN' },
-  zh: { share: '分享', play: '播放', listen: '收听', min: n => `${n} 分钟`, other: 'English', otherCode: 'en' },
+  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min`, other: '中文', otherCode: 'zh-CN' },
+  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟`, other: 'English', otherCode: 'en' },
 };
 const minutes = s => Math.max(1, Math.round(s / 60));
 
@@ -43,7 +46,11 @@ function playButton(p, label) {
   const T = TEXT[p.lang], length = T.min(minutes(p.audio.duration)), name = `${T.play}: ${p.title} (${length})`;
   return `<span class="playwrap"><span class="len" aria-hidden="true">${label ? T.listen + ' · ' : ''}${length}</span><button type="button" class="play" data-name="${esc(name)}" aria-label="${esc(name)}" data-track="${esc(JSON.stringify(track(p)))}">${PLAY}${PAUSE}</button></span>`;
 }
-const shareMenu = (p, box) => `<details class="sharemenu"><summary aria-label="${TEXT[p.lang].share}: ${esc(p.title)}" title="${TEXT[p.lang].share}">${SHARE}</summary><div class="sharepanel">${box}</div></details>`;
+const menu = (kind, name, label, icon, panel) => `<details class="pop ${kind}"><summary class="act" aria-label="${esc(name)}">${icon}<span>${label}</span></summary><div class="sharepanel">${panel}</div></details>`;
+export const shareMenu = (p, box) => menu('sharemenu', `${TEXT[p.lang].share}: ${p.title}`, TEXT[p.lang].share, SHARE, box);
+/* links = [{ code, name, href, current }], one per language the page exists in */
+export const langMenu = (lang, links) => menu('langmenu end', TEXT[lang].language, TEXT[lang].language, GLOBE,
+  `<ul>${links.map(l => `<li><a href="${esc(l.href)}" lang="${l.code}" hreflang="${l.code}"${l.current ? ' aria-current="page"' : ''}><span>${l.name}</span>${l.current ? TICK : ''}</a></li>`).join('')}</ul>`);
 const img = (c, sizes) => `<img src="${c.mid}" srcset="${c.small} 240w, ${c.mid} 600w, ${c.big} 1600w" sizes="${sizes}" width="600" height="600" alt="${esc(c.alt)}">`;
 
 /* p = { id, lang, href, title, date, excerpt, both, cover, audio }; box = the share links for this post */
@@ -54,39 +61,54 @@ ${p.cover ? `<a class="pcard-cover" href="${p.href}" tabindex="-1">${img(p.cover
 <p class="pcard-x">${esc(p.excerpt)}</p>
 <div class="pcard-act">${shareMenu(p, box)}${playButton(p)}</div></article>`;
 
-/* the same at the top of the article, where the title is already there: the cover, share and play */
-export const strip = (p, box) => p.cover || p.audio ? `<div class="listen">${p.cover ? `<a href="${p.cover.big}" class="listen-cover">${img(p.cover, '(max-width:600px) 96px, 132px')}</a>` : ''}
-<div class="pcard-act">${shareMenu(p, box)}${p.audio ? playButton(p, true) : `<span class="len" aria-hidden="true">${TEXT[p.lang].share}</span>`}</div></div>` : '';
+/* the one line of actions under an article's standfirst: play (only with audio) and share */
+export const actions = (p, box) => {
+  const T = TEXT[p.lang], length = p.audio && T.min(minutes(p.audio.duration)), name = p.audio && `${T.play}: ${p.title} (${length})`;
+  return `<div class="actions">${p.audio ? `<div class="listenact"><button type="button" class="play" data-name="${esc(name)}" aria-label="${esc(name)}" data-track="${esc(JSON.stringify(track(p)))}">${PLAY}${PAUSE}</button><span aria-hidden="true"><b>${T.listen}</b><span>${length}</span></span></div>` : ''}${shareMenu(p, box)}</div>`;
+};
 
 const CSS = `.pcard{display:grid;grid-template-columns:208px minmax(0,1fr);grid-template-areas:"cover title" "cover date" "cover excerpt" "cover act";grid-template-rows:auto auto auto 1fr;column-gap:26px;max-width:880px;padding:18px;background:#efede8;border-radius:10px}
 .pcard.nocover{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "date" "excerpt" "act"}
-.pcard-cover{grid-area:cover;align-self:start}.pcard img,.listen img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:5px;background:#000}
+.pcard-cover{grid-area:cover;align-self:start}.pcard img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:5px;background:#000}
 .pcard h3{grid-area:title;margin:2px 0 0;font:400 1.55rem/1.25 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.01em;text-wrap:balance;color:var(--ink)}.pcard h3 a:hover{color:var(--berry)}
 .pcard .pcard-date{grid-area:date;margin:6px 0 0;font-size:.82rem;color:var(--mute)}.pcard .pcard-date a{color:var(--berry);text-decoration:underline;text-underline-offset:.2em;padding:6px 2px}
 .pcard .pcard-x{grid-area:excerpt;margin:12px 0 0;font:300 1.08rem/1.5 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .pcard-act{display:flex;align-items:center;justify-content:space-between;gap:12px}.pcard .pcard-act{grid-area:act;align-self:end;margin-top:14px}
 .playwrap{display:flex;align-items:center;gap:12px;margin-left:auto}.len{font:400 .85rem/1 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}
-.play,.sharemenu summary{display:grid;place-items:center;flex:none;width:48px;height:48px;margin:0;padding:0;border:0;border-radius:50%;background:#e2dfd8;color:var(--berry);cursor:pointer;list-style:none;transition:background .2s,color .2s}
-.sharemenu summary::-webkit-details-marker{display:none}.play svg,.sharemenu summary svg{width:20px;height:20px;fill:currentColor}.sharemenu summary svg.line{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.play{background:var(--berry);color:#fff}.play .i-pause,.play.on .i-play{display:none}.play.on .i-pause{display:block}
-@media(hover:hover){.sharemenu summary:hover{background:var(--berry);color:#fff}.play:hover{background:#930047}}
-.play:focus-visible,.sharemenu summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
-.pcard-act .play{width:64px;height:64px}.pcard-act .play svg{width:28px;height:28px}
-.sharemenu{position:relative}.sharepanel{position:absolute;top:calc(100% + 8px);left:0;z-index:4;width:min(320px,calc(100vw - 72px));padding:14px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(20,20,20,.16)}
+.play{display:grid;place-items:center;flex:none;width:64px;height:64px;margin:0;padding:0;border:0;border-radius:50%;background:var(--berry);color:#fff;cursor:pointer;transition:background .2s}
+.play svg{width:26px;height:26px;fill:currentColor}.play .i-pause,.play.on .i-play{display:none}.play.on .i-pause{display:block}
+.pop{position:relative}.pop summary.act{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;font:400 14px/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;letter-spacing:0;text-transform:none;color:var(--mute);cursor:pointer;list-style:none;white-space:nowrap}
+.pop summary::-webkit-details-marker{display:none}.pop summary svg,.sharepanel li svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pop[open] summary.act{color:var(--berry)}
+@media(hover:hover){.pop summary.act:hover{color:var(--berry)}.play:hover{background:#930047}}
+.play:focus-visible,.pop summary:focus-visible,.sharepanel a:focus-visible{outline:2px solid var(--berry);outline-offset:3px;border-radius:999px}
+.sharepanel{position:absolute;top:calc(100% + 6px);left:0;z-index:4;width:min(300px,calc(100vw - 40px));padding:12px;background:var(--cream);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(20,20,20,.12);text-align:left}
+.pop.end .sharepanel{left:auto;right:0}.langmenu .sharepanel{width:184px;padding:6px}
+.sharepanel ul{margin:0;padding:0;list-style:none}.sharepanel li{margin:0;padding:0;border:0}.sharepanel li a{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;font:400 14px/1 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);text-decoration:none}.sharepanel li a[aria-current]{color:var(--berry)}
+@media(hover:hover){.sharepanel li a:hover{background:#efede8}}
 .sharepanel .share.menu{margin:0;padding:0;border:0}.sharepanel .share.menu .cap{margin:0 0 6px;font:500 .72rem/1.4 Inter,"PingFang SC",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .sharepanel .share.menu .icons{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 .sharepanel .share.menu .icons a,.sharepanel .share.menu .icons button{display:flex;justify-content:flex-start;align-items:center;gap:10px;width:auto;height:44px;padding:0 8px;border-radius:8px;box-shadow:none;font:400 .86rem/1.2 Inter,"PingFang SC","Microsoft YaHei",sans-serif;text-align:left;text-transform:none;letter-spacing:0;color:var(--ink);transform:none}
 .sharepanel .share.menu .icons [hidden]{display:none}.sharepanel .share.menu svg{flex:none;width:17px;height:17px;color:var(--berry)}
 @media(hover:hover){.sharepanel .share.menu .icons a:hover,.sharepanel .share.menu .icons button:hover{background:#efede8;color:var(--ink)}}
 .sharepanel .share.menu .said{margin:0;min-height:0;overflow-wrap:anywhere}
-.listen{display:flex;align-items:center;gap:20px;margin:0 0 32px;padding:14px;background:#efede8;border-radius:10px}.listen-cover{flex:none;width:132px}.listen .pcard-act{flex:1;min-width:0;justify-content:flex-start}
+.actions{display:flex;align-items:center;gap:40px;margin-top:32px;min-height:44px}.listenact{display:flex;align-items:center;gap:18px;font:400 14px/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}.listenact b{display:block;font-weight:400}.listenact span span{display:block;color:var(--mute)}
+/* the head of an article */
+.post .arthead{margin:0 0 44px}.post .arttop{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.post .arttop .cap{margin:0;font-size:12px;letter-spacing:.14em}
+.post .arthead h1{margin:18px 0 0;font:300 clamp(2.5rem,1.3rem + 3.4vw,3.7rem)/1.06 Newsreader,Georgia,serif;letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
+.post .arthead h1 .main{display:block}.post .arthead h1 .rest{display:block;margin-top:14px;font:italic 400 clamp(1.35rem,1.1rem + .8vw,1.7rem)/1.3 Newsreader,Georgia,serif;letter-spacing:0;text-wrap:balance}
+.post .arthead .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.post .arthead .dek{margin:28px 0 0;font:300 clamp(1.15rem,1.05rem + .35vw,1.27rem)/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:var(--mute);text-wrap:pretty}
+.post:lang(zh) .arthead h1{font:600 clamp(1.75rem,8.4vw,2.9rem)/1.35 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;letter-spacing:0;line-break:strict}
+.post:lang(zh) .arthead h1 .rest{font:400 .66em/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;margin-top:10px}
+.post:lang(zh) .arthead .dek{font-weight:400;line-height:1.85;text-wrap:balance}
 .yr li>.pcard{margin:0}
-@media(max-width:600px){.pcard{grid-template-columns:96px minmax(0,1fr);grid-template-areas:"cover title" "cover date" "excerpt excerpt" "act act";grid-template-rows:auto 1fr auto auto;column-gap:14px;padding:14px}.pcard h3{font-size:1.25rem;margin:0}.listen{gap:14px;padding:12px}.listen-cover{width:96px}.listen{position:relative}.listen .sharemenu{position:static}.listen .sharepanel{left:0}}
-@media(max-width:380px){.listen .playwrap .len{display:none}}`;
+@media(max-width:600px){.pcard{grid-template-columns:96px minmax(0,1fr);grid-template-areas:"cover title" "cover date" "excerpt excerpt" "act act";grid-template-rows:auto 1fr auto auto;column-gap:14px;padding:14px}.pcard h3{font-size:1.25rem;margin:0}.actions{gap:28px}.post .arthead{margin-bottom:36px}}`;
 
 /* close an open share menu with Escape or a click elsewhere */
-const MENU_JS = `document.addEventListener('click',e=>document.querySelectorAll('.sharemenu[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.sharemenu[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});`;
+const MENU_JS = `document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.pop[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop')||!d.open)return;const p=d.querySelector('.sharepanel');p.style.transform='';const r=p.getBoundingClientRect(),w=document.documentElement.clientWidth,x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
 
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
 
