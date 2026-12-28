@@ -63,7 +63,7 @@ if (action === 'detach') {
   });
   const path = `audio/${key}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.mp3`;
   await put(path, data, { access: 'private', allowOverwrite: true, contentType: 'audio/mpeg', multipart: data.length > 8e6 });
-  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, added: new Date().toISOString() };
+  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, ...(meta.aiVoice === false && { aiVoice: false }), added: new Date().toISOString() };
 }
 await put('audio/index.json', JSON.stringify(index), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
 if (old && old.file !== index[key]?.file) await del(old.file);

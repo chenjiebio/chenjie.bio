@@ -33,15 +33,15 @@ const SHARE = line('M12 15V3.500M8 7l4-4 4 4M8 10.500H6v10h12v-10h-2');
 const GLOBE = line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9s.5-6 3.500-9');
 const TICK = line('M5 12.500 10 17.500 19 7');
 const TEXT = {
-  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min` },
-  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟` },
+  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min`, ai: 'Read by an AI voice' },
+  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟`, ai: 'AI 语音朗读' },
 };
 const minutes = s => Math.max(1, Math.round(s / 60));
 
 /* everything the player needs travels with the button */
 function track(p) {
   return { key: `${p.id}-${p.lang}`, src: `/audio/${p.id}/${p.lang}.mp3`, page: p.href, title: p.title, zh: p.lang === 'zh',
-    cover: p.cover || null, duration: p.audio.duration, chapters: p.audio.chapters || [] };
+    cover: p.cover || null, duration: p.audio.duration, chapters: p.audio.chapters || [], ai: p.audio.aiVoice !== false ? TEXT[p.lang].ai : '' };
 }
 function playButton(p) {
   if (!p.audio) return '';
@@ -54,7 +54,7 @@ export const shareMenu = (p, box) => menu('sharemenu', `${TEXT[p.lang].share}: $
 export const langMenu = (lang, links) => menu('langmenu end', TEXT[lang].language, TEXT[lang].language, GLOBE,
   `<ul>${links.map(l => `<li><a href="${esc(l.href)}" lang="${l.code}" hreflang="${l.code}"${l.current ? ' aria-current="page"' : ''}><span>${l.name}</span>${l.current ? TICK : ''}</a></li>`).join('')}</ul>`);
 /* /blog. p = { id, lang, href, year, date, main, rest, excerpt, cover, audio }; box(p) = the share links */
-const listenWords = p => `${TEXT[p.lang].listen}${p.lang === 'zh' ? '，' : ', '}${TEXT[p.lang].min(minutes(p.audio.duration))}`;
+const listenWords = p => `${TEXT[p.lang].listen}${p.lang === 'zh' ? '，' : ', '}${TEXT[p.lang].min(minutes(p.audio.duration))}${p.audio.aiVoice !== false ? ' · ' + TEXT[p.lang].ai : ''}`;
 const picture = (p, sizes) => `<a class="bl-pic" href="${p.href}" tabindex="-1"><img src="${p.cover.wideSmall}" srcset="${p.cover.wideSmall} 900w, ${p.cover.wide} 1800w" sizes="${sizes}" width="900" height="600" alt="${esc(p.cover.alt)}"></a>`;
 const titles = (p, tag) => `<p class="bl-date">${p.date}</p>
 <${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}${p.rest ? '<span class="vh">:</span>' : ''}</a></${tag}>
@@ -78,7 +78,7 @@ export function blogList([first, ...rest], box, language) {
 /* the one line of actions under an article's standfirst: play (only with audio) and share */
 export const actions = (p, box) => {
   const T = TEXT[p.lang], length = p.audio && T.min(minutes(p.audio.duration));
-  return `<div class="actions">${p.audio ? `<div class="listenact">${playButton(p)}<span aria-hidden="true"><b>${T.listen}</b><span>${length}</span></span></div>` : ''}${shareMenu(p, box)}</div>`;
+  return `<div class="actions">${p.audio ? `<div class="listenact">${playButton(p)}<span aria-hidden="true"><b>${T.listen}</b><span>${length}</span>${p.audio.aiVoice !== false ? `<span class="ai">${T.ai}</span>` : ''}</span></div>` : ''}${shareMenu(p, box)}</div>`;
 };
 
 const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:64px;margin:0;padding:0;border:0;border-radius:50%;background:var(--berry);color:#fff;cursor:pointer;transition:background .2s}
@@ -98,7 +98,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .sharepanel .share.menu .icons [hidden]{display:none}.sharepanel .share.menu svg{flex:none;width:17px;height:17px;color:var(--berry)}.sharepanel .share.menu svg.line{stroke-width:1.6}
 @media(hover:hover){.sharepanel .share.menu .icons a:hover,.sharepanel .share.menu .icons button:hover{background:#efede8;color:var(--ink)}}
 .sharepanel .share.menu .said{margin:0;min-height:0;overflow-wrap:anywhere}
-.actions{display:flex;align-items:center;gap:40px;margin-top:32px;min-height:44px}.listenact{display:flex;align-items:center;gap:18px;font:400 14px/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}.listenact b{display:block;font-weight:400}.listenact span span{display:block;color:var(--mute)}
+.actions{display:flex;align-items:center;gap:40px;margin-top:32px;min-height:44px}.listenact{display:flex;align-items:center;gap:18px;font:400 14px/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}.listenact b{display:block;font-weight:400}.listenact span span{display:block;color:var(--mute)}.listenact span .ai{font-size:12px}
 /* the head of an article */
 .post .arthead{margin:0 0 44px}.post .arttop{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.post .arttop .cap{margin:0;font-size:12px;letter-spacing:.14em}
 .post .arthead h1{margin:18px 0 0;font:300 clamp(2.5rem,1.3rem + 3.4vw,3.7rem)/1.06 Newsreader,Georgia,serif;letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
@@ -130,7 +130,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 /* close an open share menu with Escape or a click elsewhere */
 const MENU_JS = `document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.pop[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});
-document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop')||!d.open)return;const p=d.querySelector('.sharepanel');p.style.transform='';const r=p.getBoundingClientRect(),w=document.documentElement.clientWidth,x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
 
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
 
@@ -138,7 +138,7 @@ export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script
 const PLAYER_CSS = `.player{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--cream);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(20,20,20,.12);font:400 .82rem/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);padding:10px clamp(12px,3vw,32px) calc(10px + env(safe-area-inset-bottom))}
 .player[hidden],.player [hidden]{display:none}
 .pl-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.6fr) auto;grid-template-areas:"what ctl seek more";align-items:center;gap:8px 22px;max-width:1280px;margin:0 auto}
-.pl-what{grid-area:what;display:flex;align-items:center;gap:12px;min-width:0}.pl-what img{flex:none;width:52px;height:52px;border-radius:4px}.pl-what img[src=""]{display:none}.pl-what a{font:400 1rem/1.25 Newsreader,Georgia,"Songti SC",serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink)}
+.pl-what{grid-area:what;display:flex;align-items:center;gap:12px;min-width:0}.pl-what img{flex:none;width:52px;height:52px;border-radius:4px}.pl-what img[src=""]{display:none}.pl-what>span{min-width:0}.pl-what small{display:block;margin-top:2px;font-size:.74rem;color:var(--mute)}.pl-what small:empty{display:none}.pl-what a{font:400 1rem/1.25 Newsreader,Georgia,"Songti SC",serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink)}
 .pl-ctl{grid-area:ctl;display:flex;align-items:center;gap:4px}.pl-seek{grid-area:seek;display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;color:var(--mute);min-width:0}.pl-more{grid-area:more;display:flex;align-items:center;gap:4px}
 .player button,.player select{display:grid;place-items:center;min-width:44px;height:44px;margin:0;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--berry);font:400 14px/1 Inter,"PingFang SC",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .player select,.player .pl-chapters{color:var(--mute)}.player select{display:block;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center}
@@ -158,7 +158,7 @@ const PLAYER = `<section class="player" id="player" aria-label="Audio player" hi
 <ol class="pl-list" id="pl-list" hidden></ol>
 <button type="button" class="pl-resume" hidden>${PLAY}<span></span></button>
 <div class="pl-row">
-<div class="pl-what"><img src="" alt=""><a href="/blog"></a></div>
+<div class="pl-what"><img src="" alt=""><span><a href="/blog"></a><small></small></span></div>
 <div class="pl-ctl"><button type="button" class="pl-back">${SKIP('M4.500 9a8.500 8.500 0 1 1-.9 5M4.500 4v5h5', 15)}</button><button type="button" class="pl-play">${PLAY}${PAUSE}</button><button type="button" class="pl-fwd">${SKIP('M19.500 9a8.500 8.500 0 1 0 .9 5M19.500 4v5h-5', 30)}</button></div>
 <div class="pl-seek"><span class="pl-now">0:00</span><input type="range" class="pl-range" min="0" max="1" step="1" value="0"><span class="pl-all">0:00</span></div>
 <div class="pl-more"><span class="pl-extra"><select class="pl-speed">${[1, 1.25, 1.5, 1.75, 2].map(s => `<option value="${s}">${s}×</option>`).join('')}</select><button type="button" class="pl-chapters" aria-expanded="false" aria-controls="pl-list"></button></span><button type="button" class="pl-close">${svg('M6 6l12 12M18 6 6 18', ' class="line"')}</button></div>
@@ -221,7 +221,7 @@ function player() {
       b.addEventListener('click', () => { seek(c.start); start(); });
       return li;
     }));
-    $('.pl-what img').src = t.cover ? t.cover.small : ''; const link = $('.pl-what a'); link.textContent = t.title; link.href = t.page;
+    $('.pl-what img').src = t.cover ? t.cover.small : ''; const link = $('.pl-what a'); link.textContent = t.title; link.href = t.page; $('.pl-what small').textContent = t.ai || '';
     box.hidden = false; paint(); dock();
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: 'Chenjie Shen', album: 'chenjie.bio',

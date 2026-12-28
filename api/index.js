@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { asBook } from './_book.js';
 import * as listen from './_listen.js';
 
 const DAYS = 30;
@@ -126,7 +127,7 @@ ${shareRow(url + asked, v.title, asked === 'zh')}
 <link rel="alternate" hreflang="zh-CN" href="${url}zh">
 <link rel="alternate" hreflang="x-default" href="${url}en">
 <style>${LANG_CSS}</style>`;
-  return res.send(page(v.title, body, 'post', true, { code: L.code, meta }));
+  return res.send(page(v.title, asBook(body), 'post', true, { code: L.code, meta }));
 }
 
 /* Sharing: plain links to each platform's own share page (no scripts or trackers of theirs) and the link preview tags. */
@@ -276,7 +277,7 @@ async function blog(req, res) {
     if (e.zh) return await bilingualPage(req, res, e);
     const url = `${SITE}/blog/${e.id}`, zh = isZh(e);
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
-    return res.send(page(e.title, `${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`, 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
+    return res.send(page(e.title, asBook(`${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`), 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';

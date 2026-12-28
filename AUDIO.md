@@ -21,6 +21,8 @@ From a WAV: `ffmpeg -i in.wav -af loudnorm=I=-16:TP=-1 -ar 44100 -ac 1 -b:a 96k 
 - `chapters`: `start` in seconds, rising. `title` may be left out when there is exactly one chapter per `##` section
   of the article, or one more than that (the first being the introduction): the headings are used.
   `"chapters": []` gives no chapter list.
+- `aiVoice`: the site says "Read by an AI voice" (AI 语音朗读) wherever the audio is offered. Add `"aiVoice": false`
+  for a recording made by a person.
 
 ## Attach
 In the site folder:
