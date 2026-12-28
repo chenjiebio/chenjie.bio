@@ -2,7 +2,7 @@
   "cleanUrls": true,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{index,publications}.html,milestones.json"
+      "includeFiles": "{index.html,publications.html,milestones.json,gallery/share/*.jpg}"
     }
   },
   "rewrites": [

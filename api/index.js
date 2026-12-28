@@ -4,7 +4,7 @@ import { put, get, list, del } from '@vercel/blob';
 import sanitize from 'sanitize-html';
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DAYS = 30;
@@ -106,7 +106,7 @@ const enTitle = t => t.split(/(?<=:) /).map(p => `<span class="ph">${p}</span>`)
 /* headings break by phrase, and a paragraph never ends on a line of one to three characters */
 const zhBody = html => html.replace(/<h([23])>([^<]*)<\/h\1>/g, (_, n, t) => `<h${n}>${phrases(t)}</h${n}>`)
   .replace(/(?:[\u4e00-\u9fff][，、：；]?){3}[\u4e00-\u9fff][。？！”]*(?=<\/p>)/g, '<span class="nw">$&</span>');
-function bilingualPage(req, res, e) {
+async function bilingualPage(req, res, e) {
   const id = e.id, asked = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
   /* every address that shows a version names it, so links can be shared and Back returns to what was on screen */
   if (!asked) {
@@ -116,23 +116,115 @@ function bilingualPage(req, res, e) {
   }
   res.setHeader('Set-Cookie', `lang=${asked}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
   const v = asked === 'en' ? e : e.zh, L = LANGS[asked], url = `https://chenjie.bio/blog/${id}?lang=`;
-  const desc = v.sub || plain(v.html).slice(0, 160);
   const sw = Object.entries(LANGS).map(([k, l]) => `<a href="/blog/${id}?lang=${k}" lang="${l.code}" hreflang="${l.code}"${k === asked ? ' aria-current="page"' : ''}>${l.name}</a>`).join('');
   const body = `<div class="posthead"><p class="cap">${L.date(e.date)}</p><div class="lang" role="group" aria-label="${asked === 'en' ? 'Language' : '语言'}">${sw}</div></div>
 <h1>${asked === 'zh' ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>${v.sub ? `<p class="dek" style="font-size:1.3em;color:var(--mute)">${asked === 'zh' ? phrases(esc(v.sub)) : esc(v.sub)}</p>` : ''}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
 ${asked === 'zh' ? zhBody(v.html) : v.html}
 <p class="tags">${tagLinks(e)}</p>
+${shareRow(url + asked, v.title, asked === 'zh')}
 <p><a href="/blog">${L.back}</a></p>`;
-  const meta = `<meta name="description" content="${esc(desc)}">
-<meta property="og:title" content="${esc(v.title)}">
-<meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${url}${asked}">
-<link rel="canonical" href="${url}${asked}">
+  const meta = `${await previewTags(e, v, url + asked, asked === 'zh')}
 <link rel="alternate" hreflang="en" href="${url}en">
 <link rel="alternate" hreflang="zh-CN" href="${url}zh">
 <link rel="alternate" hreflang="x-default" href="${url}en">
 <style>${LANG_CSS}</style>`;
   return res.send(page(v.title, body, 'post', true, { code: L.code, meta }));
+}
+
+/* Sharing: plain links to each platform's own share page (no scripts or trackers of theirs) and the link preview tags. */
+const SITE = 'https://chenjie.bio', AUTHOR = 'Chenjie Shen';
+const unesc = s => String(s).replace(/&(amp|lt|gt|quot|#39);/g, (_, c) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[c]));
+const MEDIA = /^\/api\?op=media&name=([a-z0-9-]+\.jpg)$/;
+const images = html => [...html.matchAll(/<img\b[^>]*>/g)].map(([tag]) => ({ src: unesc(/\ssrc="([^"]*)"/.exec(tag)?.[1] || ''), alt: unesc(/\salt="([^"]*)"/.exec(tag)?.[1] || '') }));
+/* The 1200x630 preview: gallery/share/<id>.jpg if one was made by hand, else the first picture if it is large enough, else the site's own. */
+async function preview(e, v) {
+  const still = name => {
+    const file = join(process.cwd(), 'gallery', 'share', name + '.jpg');
+    return existsSync(file) && `${SITE}/gallery/share/${name}.jpg?v=${createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8)}`;
+  };
+  const pics = images(v.html), src = e.cover || pics[0]?.src || '', alt = pics.find(p => p.src === src)?.alt || v.title;
+  const made = still(e.id);
+  if (made) return { url: made, alt };
+  try {
+    const name = MEDIA.exec(src)?.[1];
+    if (name) {
+      const { width, height } = await (await import('sharp')).default(await read('media/' + name)).metadata();
+      if (width >= 1200 && height >= 630 && width / height >= 1 && width / height <= 2.6) return { url: `${SITE}/api?op=card&name=${name}`, alt };
+    }
+  } catch (err) { console.error(err); }
+  return { url: still('default'), alt: AUTHOR };
+}
+async function card(req, res) {
+  const name = String(req.query.name || '');
+  const data = /^[a-z0-9-]+\.jpg$/.test(name) && await read('media/' + name);
+  if (!data) return res.status(404).end();
+  const sharp = (await import('sharp')).default;
+  const out = await sharp(data).rotate().resize(1200, 630, { fit: 'cover', position: 'attention' }).jpeg({ quality: 86 }).toBuffer();
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.send(out);
+}
+async function previewTags(e, v, url, zh) {
+  const img = await preview(e, v), desc = v.sub || unesc(plain(v.html)).slice(0, 160);
+  const tag = (kind, name, value) => `<meta ${kind}="${name}" content="${esc(value)}">`;
+  const og = (name, value) => tag('property', name, value), named = (name, value) => tag('name', name, value);
+  return [
+    named('description', desc), named('author', AUTHOR),
+    og('og:type', 'article'), og('og:site_name', AUTHOR), og('og:title', v.title), og('og:description', desc), og('og:url', url),
+    og('og:image', img.url), og('og:image:type', 'image/jpeg'), og('og:image:width', '1200'), og('og:image:height', '630'), og('og:image:alt', img.alt),
+    og('og:locale', zh ? 'zh_CN' : 'en_US'), ...(e.zh ? [og('og:locale:alternate', zh ? 'en_US' : 'zh_CN')] : []),
+    og('article:published_time', e.date + 'T12:00:00Z'), og('article:author', AUTHOR),
+    named('twitter:card', 'summary_large_image'), named('twitter:title', v.title), named('twitter:description', desc), named('twitter:image', img.url), named('twitter:image:alt', img.alt),
+    `<link rel="canonical" href="${esc(url)}">`,
+  ].join('\n');
+}
+const fill = d => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+const line = d => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="line"><path d="${d}"/></svg>`;
+const ICONS = {
+  linkedin: fill('M4 9h3.500v11H4zM5.750 3.700a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 9h3.300v1.600C14 9.500 15.200 8.700 17 8.700c3 0 4 1.900 4 5V20h-3.500v-5.700c0-1.500-.3-2.700-1.900-2.700-1.700 0-2.100 1.200-2.100 2.800V20H10z'),
+  x: fill('M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z'),
+  facebook: fill('M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z'),
+  reddit: fill('M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z'),
+  threads: fill('M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z'),
+  bluesky: fill('M5.202 2.857C7.954 4.922 10.913 9.11 12 11.358c1.087-2.247 4.046-6.436 6.798-8.501C20.783 1.366 24 .213 24 3.883c0 .732-.42 6.156-.667 7.037-.856 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.196-7.28-1.304-7.847-2.97-.104-.305-.152-.448-.153-.327 0-.121-.05.022-.153.327-.568 1.666-2.782 8.166-7.847 2.97-2.667-2.737-1.432-5.473 3.422-6.3-2.777.473-5.899-.308-6.755-3.369C.42 10.04 0 4.615 0 3.883c0-3.67 3.217-2.517 5.202-1.026'),
+  email: line('M3 6h18v12H3zM3.500 6.500 12 13l8.500-6.500'),
+  copy: line('M10 14a4 4 0 0 0 6 .400l3-3a4 4 0 0 0-5.700-5.700l-1.200 1.200M14 10a4 4 0 0 0-6-.400l-3 3a4 4 0 0 0 5.700 5.700l1.200-1.200'),
+  more: line('M12 15V3.500M8 7l4-4 4 4M8 10.500H6v10h12v-10h-2'),
+};
+const SHARE_CSS = `.share{margin:44px 0 28px;padding-top:22px;border-top:1px solid var(--line)}.share .cap{margin:0 0 14px}.share .icons{display:flex;flex-wrap:wrap;gap:10px}
+.share .icons a,.share .icons button{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--berry);box-shadow:inset 0 0 0 1px rgba(189,0,92,.35);cursor:pointer;transition:transform .2s,background .2s,color .2s}
+.share .icons [hidden]{display:none}@media(hover:hover){.share .icons a:hover,.share .icons button:hover{background:var(--berry);color:#fff;transform:translateY(-2px)}}.share .icons :focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.share svg{width:19px;height:19px;fill:currentColor}.share svg.line{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.share .said{display:block;min-height:1.6em;margin-top:8px;font:400 .85rem/1.6 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute)}
+@media(max-width:560px){.share .icons{display:grid;grid-template-columns:repeat(5,44px);gap:12px}}`;
+function shareRow(url, title, zh) {
+  const u = encodeURIComponent(url), t = encodeURIComponent(title), tu = encodeURIComponent(`${title} ${url}`);
+  const L = zh ? { head: '分享', to: n => `分享到 ${n}`, email: '用邮件分享', copy: '复制链接', more: '更多分享方式', done: '链接已复制', fail: '无法复制，链接是：' }
+    : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ' };
+  const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${ICONS[icon]}</a>`;
+  const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${ICONS[icon]}</button>`;
+  return `<style>${SHARE_CSS}</style>
+<div class="share" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}"><p class="cap">${L.head}</p><div class="icons">${[
+    a('linkedin', L.to('LinkedIn'), `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
+    a('x', L.to('X'), `https://x.com/intent/tweet?text=${t}&url=${u}`),
+    a('facebook', L.to('Facebook'), `https://www.facebook.com/sharer/sharer.php?u=${u}`),
+    a('reddit', L.to('Reddit'), `https://www.reddit.com/submit?url=${u}&title=${t}`),
+    a('threads', L.to('Threads'), `https://www.threads.com/intent/post?text=${t}&url=${u}`),
+    a('bluesky', L.to('Bluesky'), `https://bsky.app/intent/compose?text=${tu}`),
+    a('email', L.email, `mailto:?subject=${t}&body=${encodeURIComponent(`${title}\n\n${url}`)}`, false),
+    button('copy', L.copy), button('more', L.more),
+  ].join('')}</div><span class="said" role="status"></span></div><script>
+(box=>{const said=box.querySelector('[role=status]'),url=box.dataset.url;let timer;
+ const copy=box.querySelector('[data-do=copy]'),more=box.querySelector('[data-do=more]');
+ copy.hidden=false;more.hidden=!navigator.share;
+ const say=t=>{clearTimeout(timer);said.textContent=t};
+ const old=()=>{const a=document.createElement('textarea');a.value=url;a.readOnly=true;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();copy.focus();return ok};
+ copy.addEventListener('click',async()=>{say('');let ok=true;try{await navigator.clipboard.writeText(url)}catch{ok=old()}
+  say(ok?box.dataset.done:box.dataset.fail+url);if(ok)timer=setTimeout(()=>say(''),4000)});
+ more.addEventListener('click',()=>navigator.share({title:box.dataset.title,url}).catch(()=>{}));
+})(document.currentScript.previousElementSibling);
+</script>`;
 }
 
 /* public pages borrow the head and the bar of the homepage */
@@ -159,8 +251,10 @@ async function blog(req, res) {
   if (id) {
     const e = all.find(x => x.id === id && x.kind === 'post');
     if (!e) return res.status(404).send(page('Not found', '<h1>Not found</h1><p><a href="/blog">← Blog</a></p>'));
-    if (e.zh) return bilingualPage(req, res, e);
-    return res.send(page(e.title, `<p class="cap">${long(e.date)}</p>\n<h1>${esc(e.title)}</h1>${e.sub ? `<p style="font-size:1.3rem;color:var(--mute)">${esc(e.sub)}</p>` : ''}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n<p><a href="/blog">← Blog</a></p>`));
+    if (e.zh) return await bilingualPage(req, res, e);
+    const url = `${SITE}/blog/${e.id}`, words = plain(e.title + e.html), zh = (words.match(/[\u4e00-\u9fff]/g) || []).length > words.length * 0.3;
+    const meta = await previewTags(e, e, url, zh);
+    return res.send(page(e.title, `<p class="cap">${long(e.date)}</p>\n<h1>${esc(e.title)}</h1>${e.sub ? `<p style="font-size:1.3rem;color:var(--mute)">${esc(e.sub)}</p>` : ''}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`, 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';
@@ -340,10 +434,11 @@ const newId = () => Date.now().toString(36) + '-' + randomBytes(3).toString('hex
 export default async function handler(req, res) {
   const op = req.query.op;
   try {
-    if (req.method === 'GET') {
+    if (req.method === 'GET' || req.method === 'HEAD') {
       if (op === 'blog') return await blog(req, res);
       if (op === 'feed') return await feed(req, res);
       if (op === 'media') return await media(req, res);
+      if (op === 'card') return await card(req, res);
       if (op === 'entries') {
         res.setHeader('Cache-Control', 'no-store');
         return signedIn(req) ? res.json(await entries()) : res.status(401).json({ error: 'signed out' });

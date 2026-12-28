@@ -18,6 +18,8 @@
 !gallery/ZiliQiu1.jpeg
 !gallery/logos/
 !gallery/logos/*
+!gallery/share/
+!gallery/share/*.jpg
 # writing: the sources the online editor saves, and what turns them into pages
 !writing.py
 # publishes an article with an English and a Chinese version
