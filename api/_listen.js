@@ -17,7 +17,9 @@ export function cover(id, lang, title = '') {
   let alt = title;
   try { alt = JSON.parse(readFileSync(path + '.json', 'utf8'))[lang] || title; } catch {}
   const at = size => `/gallery/covers/${id}${size}.jpg`;
-  return { small: at('-240'), mid: at('-600'), big: at(''), alt };
+  /* the 3:2 picture for /blog; a cover made without one shows its square, cropped by the page */
+  const wide = existsSync(path + '-wide.jpg');
+  return { small: at('-240'), mid: at('-600'), big: at(''), wide: at(wide ? '-wide' : ''), wideSmall: at(wide ? '-wide-900' : '-600'), alt };
 }
 export async function audioIndex(read) {
   try { return JSON.parse(await read('audio/index.json') || '{}'); }
@@ -31,8 +33,8 @@ const SHARE = line('M12 15V3.500M8 7l4-4 4 4M8 10.500H6v10h12v-10h-2');
 const GLOBE = line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9s.5-6 3.500-9');
 const TICK = line('M5 12.500 10 17.500 19 7');
 const TEXT = {
-  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min`, other: '中文', otherCode: 'zh-CN' },
-  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟`, other: 'English', otherCode: 'en' },
+  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min` },
+  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟` },
 };
 const minutes = s => Math.max(1, Math.round(s / 60));
 
@@ -41,41 +43,45 @@ function track(p) {
   return { key: `${p.id}-${p.lang}`, src: `/audio/${p.id}/${p.lang}.mp3`, page: p.href, title: p.title, zh: p.lang === 'zh',
     cover: p.cover || null, duration: p.audio.duration, chapters: p.audio.chapters || [] };
 }
-function playButton(p, label) {
+function playButton(p) {
   if (!p.audio) return '';
-  const T = TEXT[p.lang], length = T.min(minutes(p.audio.duration)), name = `${T.play}: ${p.title} (${length})`;
-  return `<span class="playwrap"><span class="len" aria-hidden="true">${label ? T.listen + ' · ' : ''}${length}</span><button type="button" class="play" data-name="${esc(name)}" aria-label="${esc(name)}" data-track="${esc(JSON.stringify(track(p)))}">${PLAY}${PAUSE}</button></span>`;
+  const T = TEXT[p.lang], name = `${T.play}: ${p.title} (${T.min(minutes(p.audio.duration))})`;
+  return `<button type="button" class="play" data-name="${esc(name)}" aria-label="${esc(name)}" data-track="${esc(JSON.stringify(track(p)))}">${PLAY}${PAUSE}</button>`;
 }
 const menu = (kind, name, label, icon, panel) => `<details class="pop ${kind}"><summary class="act" aria-label="${esc(name)}">${icon}<span>${label}</span></summary><div class="sharepanel">${panel}</div></details>`;
 export const shareMenu = (p, box) => menu('sharemenu', `${TEXT[p.lang].share}: ${p.title}`, TEXT[p.lang].share, SHARE, box);
 /* links = [{ code, name, href, current }], one per language the page exists in */
 export const langMenu = (lang, links) => menu('langmenu end', TEXT[lang].language, TEXT[lang].language, GLOBE,
   `<ul>${links.map(l => `<li><a href="${esc(l.href)}" lang="${l.code}" hreflang="${l.code}"${l.current ? ' aria-current="page"' : ''}><span>${l.name}</span>${l.current ? TICK : ''}</a></li>`).join('')}</ul>`);
-const img = (c, sizes) => `<img src="${c.mid}" srcset="${c.small} 240w, ${c.mid} 600w, ${c.big} 1600w" sizes="${sizes}" width="600" height="600" alt="${esc(c.alt)}">`;
-
-/* p = { id, lang, href, title, date, excerpt, both, cover, audio }; box = the share links for this post */
-export const card = (p, box) => `<article class="pcard${p.cover ? '' : ' nocover'}" lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}">
-${p.cover ? `<a class="pcard-cover" href="${p.href}" tabindex="-1">${img(p.cover, '(max-width:600px) 96px, 208px')}</a>` : ''}
-<h3><a href="${p.href}">${esc(p.title)}</a></h3>
-<p class="pcard-date">${p.date}${p.both ? ` · <a href="/blog?lang=${other(p.lang)}" lang="${TEXT[p.lang].otherCode}">${TEXT[p.lang].other}</a>` : ''}</p>
-<p class="pcard-x">${esc(p.excerpt)}</p>
-<div class="pcard-act">${shareMenu(p, box)}${playButton(p)}</div></article>`;
+/* /blog. p = { id, lang, href, year, date, main, rest, excerpt, cover, audio }; box(p) = the share links */
+const listenWords = p => `${TEXT[p.lang].listen}${p.lang === 'zh' ? '，' : ', '}${TEXT[p.lang].min(minutes(p.audio.duration))}`;
+const picture = (p, sizes) => `<a class="bl-pic" href="${p.href}" tabindex="-1"><img src="${p.cover.wideSmall}" srcset="${p.cover.wideSmall} 900w, ${p.cover.wide} 1800w" sizes="${sizes}" width="900" height="600" alt="${esc(p.cover.alt)}"></a>`;
+const titles = (p, tag) => `<p class="bl-date">${p.date}</p>
+<${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}${p.rest ? '<span class="vh">:</span>' : ''}</a></${tag}>
+${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}
+<p class="bl-x">${esc(p.excerpt)}</p>`;
+const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
+const feature = (p, box, language) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
+${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:860px) 100vw, 60vw')}${playButton(p)}</div>` : ''}
+<div class="bl-words">${titles(p, 'h3')}
+<div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? `<span class="bl-len" aria-hidden="true">${listenWords(p)}</span>` : ''}<span class="bl-tools">${language}${shareMenu(p, box)}</span></div></div></article>`;
+const row = (p, box) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
+${p.cover ? picture(p, '(max-width:600px) 112px, 220px') : ''}
+<div class="bl-words">${titles(p, 'h4')}
+<div class="bl-line">${playButton(p)}${p.audio ? `<span class="bl-len" aria-hidden="true">${listenWords(p)}</span>` : ''}<span class="bl-tools">${shareMenu(p, box)}</span></div></div></article>`;
+/* the newest post large, the others below it in small rows under their year */
+export function blogList([first, ...rest], box, language) {
+  const years = [...new Set(rest.map(p => p.year))];
+  return `<div class="bl">${feature(first, box(first), language)}${years.map(y => `<section class="bl-older"><p class="bl-year">${y}</p>${rest.filter(p => p.year === y).map(p => row(p, box(p))).join('')}</section>`).join('')}</div>`;
+}
 
 /* the one line of actions under an article's standfirst: play (only with audio) and share */
 export const actions = (p, box) => {
-  const T = TEXT[p.lang], length = p.audio && T.min(minutes(p.audio.duration)), name = p.audio && `${T.play}: ${p.title} (${length})`;
-  return `<div class="actions">${p.audio ? `<div class="listenact"><button type="button" class="play" data-name="${esc(name)}" aria-label="${esc(name)}" data-track="${esc(JSON.stringify(track(p)))}">${PLAY}${PAUSE}</button><span aria-hidden="true"><b>${T.listen}</b><span>${length}</span></span></div>` : ''}${shareMenu(p, box)}</div>`;
+  const T = TEXT[p.lang], length = p.audio && T.min(minutes(p.audio.duration));
+  return `<div class="actions">${p.audio ? `<div class="listenact">${playButton(p)}<span aria-hidden="true"><b>${T.listen}</b><span>${length}</span></span></div>` : ''}${shareMenu(p, box)}</div>`;
 };
 
-const CSS = `.pcard{display:grid;grid-template-columns:208px minmax(0,1fr);grid-template-areas:"cover title" "cover date" "cover excerpt" "cover act";grid-template-rows:auto auto auto 1fr;column-gap:26px;max-width:880px;padding:18px;background:#efede8;border-radius:10px}
-.pcard.nocover{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "date" "excerpt" "act"}
-.pcard-cover{grid-area:cover;align-self:start}.pcard img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:5px;background:#000}
-.pcard h3{grid-area:title;margin:2px 0 0;font:400 1.55rem/1.25 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.01em;text-wrap:balance;color:var(--ink)}.pcard h3 a:hover{color:var(--berry)}
-.pcard .pcard-date{grid-area:date;margin:6px 0 0;font-size:.82rem;color:var(--mute)}.pcard .pcard-date a{color:var(--berry);text-decoration:underline;text-underline-offset:.2em;padding:6px 2px}
-.pcard .pcard-x{grid-area:excerpt;margin:12px 0 0;font:300 1.08rem/1.5 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.pcard-act{display:flex;align-items:center;justify-content:space-between;gap:12px}.pcard .pcard-act{grid-area:act;align-self:end;margin-top:14px}
-.playwrap{display:flex;align-items:center;gap:12px;margin-left:auto}.len{font:400 .85rem/1 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}
-.play{display:grid;place-items:center;flex:none;width:64px;height:64px;margin:0;padding:0;border:0;border-radius:50%;background:var(--berry);color:#fff;cursor:pointer;transition:background .2s}
+const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:64px;margin:0;padding:0;border:0;border-radius:50%;background:var(--berry);color:#fff;cursor:pointer;transition:background .2s}
 .play svg{width:26px;height:26px;fill:currentColor}.play .i-pause,.play.on .i-play{display:none}.play.on .i-pause{display:block}
 .pop{position:relative}.pop summary.act{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;font:400 14px/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;letter-spacing:0;text-transform:none;color:var(--mute);cursor:pointer;list-style:none;white-space:nowrap}
 .pop summary::-webkit-details-marker{display:none}.pop summary svg,.sharepanel li svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -89,7 +95,7 @@ const CSS = `.pcard{display:grid;grid-template-columns:208px minmax(0,1fr);grid-
 .sharepanel .share.menu{margin:0;padding:0;border:0}.sharepanel .share.menu .cap{margin:0 0 6px;font:500 .72rem/1.4 Inter,"PingFang SC",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .sharepanel .share.menu .icons{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 .sharepanel .share.menu .icons a,.sharepanel .share.menu .icons button{display:flex;justify-content:flex-start;align-items:center;gap:10px;width:auto;height:44px;padding:0 8px;border-radius:8px;box-shadow:none;font:400 .86rem/1.2 Inter,"PingFang SC","Microsoft YaHei",sans-serif;text-align:left;text-transform:none;letter-spacing:0;color:var(--ink);transform:none}
-.sharepanel .share.menu .icons [hidden]{display:none}.sharepanel .share.menu svg{flex:none;width:17px;height:17px;color:var(--berry)}
+.sharepanel .share.menu .icons [hidden]{display:none}.sharepanel .share.menu svg{flex:none;width:17px;height:17px;color:var(--berry)}.sharepanel .share.menu svg.line{stroke-width:1.6}
 @media(hover:hover){.sharepanel .share.menu .icons a:hover,.sharepanel .share.menu .icons button:hover{background:#efede8;color:var(--ink)}}
 .sharepanel .share.menu .said{margin:0;min-height:0;overflow-wrap:anywhere}
 .actions{display:flex;align-items:center;gap:40px;margin-top:32px;min-height:44px}.listenact{display:flex;align-items:center;gap:18px;font:400 14px/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}.listenact b{display:block;font-weight:400}.listenact span span{display:block;color:var(--mute)}
@@ -102,8 +108,24 @@ const CSS = `.pcard{display:grid;grid-template-columns:208px minmax(0,1fr);grid-
 .post:lang(zh) .arthead h1{font:600 clamp(1.75rem,8.4vw,2.9rem)/1.35 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;letter-spacing:0;line-break:strict}
 .post:lang(zh) .arthead h1 .rest{font:400 .66em/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;margin-top:10px}
 .post:lang(zh) .arthead .dek{font-weight:400;line-height:1.85;text-wrap:balance}
-.yr li>.pcard{margin:0}
-@media(max-width:600px){.pcard{grid-template-columns:96px minmax(0,1fr);grid-template-areas:"cover title" "cover date" "excerpt excerpt" "act act";grid-template-rows:auto 1fr auto auto;column-gap:14px;padding:14px}.pcard h3{font-size:1.25rem;margin:0}.actions{gap:28px}.post .arthead{margin-bottom:36px}}`;
+@media(max-width:600px){.actions{gap:28px}.post .arthead{margin-bottom:36px}}
+/* /blog */
+.bl{max-width:1320px}.bl article{margin:0}.bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bl-feature{display:grid;grid-template-columns:minmax(0,1.53fr) minmax(0,1fr);gap:clamp(28px,4.4vw,64px);align-items:center}.bl-feature.nopic{grid-template-columns:minmax(0,640px)}
+.bl-shot{position:relative}.bl-pic{display:block;border-radius:4px;overflow:hidden;background:#000}.bl-pic img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.bl-shot .play{position:absolute;left:clamp(16px,2vw,28px);bottom:clamp(16px,2vw,28px);background:var(--cream);color:var(--berry)}@media(hover:hover){.bl-shot .play:hover{background:#fff}}
+.bl .bl-date{margin:0;font:400 12px/1.4 Inter,"PingFang SC",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--orange)}
+.bl .bl-title{margin:18px 0 0;font:300 clamp(2rem,1rem + 2.3vw,2.9rem)/1.12 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}.bl .bl-title a:hover{color:var(--berry)}
+.bl .bl-sub{margin:10px 0 0;font:italic 400 1.3rem/1.35 Newsreader,Georgia,serif;color:var(--ink);text-wrap:balance}
+.bl .bl-x{margin:18px 0 0;font:300 19px/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:var(--mute);text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.bl [lang=zh-CN] .bl-title{font-weight:400;line-height:1.3;letter-spacing:0;line-break:strict}.bl [lang=zh-CN] .bl-sub{font-style:normal;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}.bl [lang=zh-CN] .bl-x{font-weight:400;font-size:17px;line-height:1.85}
+.bl-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:30px;padding-top:12px;border-top:1px solid var(--line)}.bl-len{font:400 14px/1.4 Inter,"PingFang SC",sans-serif;color:var(--ink)}.bl-tools{display:flex;gap:32px}.bl-len+.bl-tools{margin-left:auto}
+.bl .bl-older{margin:clamp(56px,7vw,96px) 0 0;padding:0;min-height:0;background:none;max-width:880px}.bl .bl-year{margin:0;padding-bottom:12px;border-bottom:1px solid var(--line);font:400 12px/1.4 Inter,sans-serif;letter-spacing:.14em;color:var(--orange)}
+.bl-row{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;padding:28px 0;border-bottom:1px solid var(--line)}.bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-row{padding:28px 0}
+.bl-row .bl-title{margin-top:8px;font-size:1.6rem}.bl-row .bl-sub{font-size:1.05rem;margin-top:4px}.bl-row .bl-x{margin-top:8px;font-size:16px;-webkit-line-clamp:2}.bl .bl-row[lang=zh-CN] .bl-x{font-size:15px}.bl-row .bl-line{margin-top:8px;padding-top:0;border:0}.bl-row .play{width:44px;height:44px}.bl-row .play svg{width:18px;height:18px}.bl-row .bl-len+.bl-tools{margin-left:0}.bl-row .bl-len+.bl-tools{margin-left:16px}
+@media(max-width:860px){.bl-feature{grid-template-columns:minmax(0,1fr);gap:28px}.bl-feature.nopic{max-width:640px}}
+@media(max-width:600px){.bl .bl-row{display:flow-root}.bl-row .bl-pic{float:left;width:104px;margin:4px 16px 8px 0}.bl-row .bl-line{clear:both;padding-top:6px}.bl-row .bl-title{font-size:1.3rem}.bl-row .bl-x{display:none}.bl .bl-x{font-size:17px}}
+`;
 
 /* close an open share menu with Escape or a click elsewhere */
 const MENU_JS = `document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
@@ -113,13 +135,13 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop')|
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
 
 /* ---------- the player, only sent to pages that have something to play ---------- */
-const PLAYER_CSS = `.player{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(20,20,20,.12);font:400 .82rem/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);padding:10px clamp(12px,3vw,32px) calc(10px + env(safe-area-inset-bottom))}
+const PLAYER_CSS = `.player{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--cream);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(20,20,20,.12);font:400 .82rem/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);padding:10px clamp(12px,3vw,32px) calc(10px + env(safe-area-inset-bottom))}
 .player[hidden],.player [hidden]{display:none}
 .pl-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.6fr) auto;grid-template-areas:"what ctl seek more";align-items:center;gap:8px 22px;max-width:1280px;margin:0 auto}
 .pl-what{grid-area:what;display:flex;align-items:center;gap:12px;min-width:0}.pl-what img{flex:none;width:52px;height:52px;border-radius:4px}.pl-what img[src=""]{display:none}.pl-what a{font:400 1rem/1.25 Newsreader,Georgia,"Songti SC",serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink)}
 .pl-ctl{grid-area:ctl;display:flex;align-items:center;gap:4px}.pl-seek{grid-area:seek;display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;color:var(--mute);min-width:0}.pl-more{grid-area:more;display:flex;align-items:center;gap:4px}
-.player button,.player select{display:grid;place-items:center;min-width:44px;height:44px;margin:0;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--berry);font:500 .82rem/1 Inter,"PingFang SC",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
-.player select{display:block;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center}
+.player button,.player select{display:grid;place-items:center;min-width:44px;height:44px;margin:0;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--berry);font:400 14px/1 Inter,"PingFang SC",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
+.player select,.player .pl-chapters{color:var(--mute)}.player select{display:block;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center}
 .player button:hover,.player select:hover{background:#efede8}.player :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 .player svg{width:22px;height:22px;fill:currentColor}.player svg.line{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.player svg text{fill:currentColor;stroke:none;font:600 7.5px Inter,sans-serif}
 .player .pl-play{width:48px;height:48px;background:var(--berry);color:#fff}.player .pl-play:hover{background:#930047}.pl-play .i-pause,.pl-play.on .i-play{display:none}.pl-play.on .i-pause{display:block}

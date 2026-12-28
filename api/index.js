@@ -53,8 +53,7 @@ const milestones = () => { try { return JSON.parse(readFileSync(join(process.cwd
 const clip = t => t.length > 140 ? t.slice(0, 140) + '…' : t || 'Photo';
 /* the same look as Publications: a year on the left, a line of text and a quiet second line */
 const link = (url, text) => /^https:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : text;
-const item = (i, full) => i.card ? `<li>${i.card}</li>`
-  : i.m ? `<li><p class="t">${link(i.m.u, esc(i.m.t))}</p>${i.m.d ? `<p class="au">${esc(i.m.d)}</p>` : ''}</li>`
+const item = (i, full) => i.m ? `<li><p class="t">${link(i.m.u, esc(i.m.t))}</p>${i.m.d ? `<p class="au">${esc(i.m.d)}</p>` : ''}</li>`
   : i.e.kind === 'post' ? `<li><p class="t"><a href="/blog/${i.e.id}">${esc(i.e.title || 'Untitled')}</a></p><p class="au">${long(i.e.date)}</p></li>`
   : full ? `<li><div class="t">${i.e.html}</div><p class="au">${long(i.e.date)}${tagLinks(i.e) ? ' · <span class="tags">' + tagLinks(i.e) + '</span>' : ''}</p></li>`
   : `<li><p class="t">${esc(clip(plain(i.e.html)))}</p><p class="au">${long(i.e.date)}</p></li>`;
@@ -236,7 +235,8 @@ ${shareBox(url, title, zh)}${SHARE_JS}`;
 const isZh = e => { const words = plain(e.title + e.html); return (words.match(/[\u4e00-\u9fff]/g) || []).length > words.length * 0.3; };
 function cardData(e, asked, index) {
   const lang = e.zh ? asked : isZh(e) ? 'zh' : 'en', v = e.zh && lang === 'zh' ? e.zh : e;
-  return { id: e.id, lang, both: !!e.zh, href: `/blog/${e.id}${e.zh ? '?lang=' + lang : ''}`, title: v.title || 'Untitled', date: LANGS[lang].date(e.date),
+  const title = v.title || 'Untitled', parts = /^(.+?)(?::\s+|：)(.+)$/.exec(title);
+  return { id: e.id, lang, year: e.date.slice(0, 4), main: parts?.[1] || title, rest: parts?.[2] || '', href: `/blog/${e.id}${e.zh ? '?lang=' + lang : ''}`, title, date: LANGS[lang].date(e.date),
     excerpt: v.sub || unesc(plain(v.html)).slice(0, 220), cover: listen.cover(e.id, lang, v.title), audio: index[`${e.id}-${lang}`] };
 }
 const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
@@ -284,24 +284,16 @@ async function blog(req, res) {
   const items = timeline(shown, notes && !tag);
   const title = tag ? '#' + tag : notes ? 'Updates' : 'Blog';
   let body = `<h2>${esc(title)}</h2>${tag ? '<p><a href="/blog">← Blog</a></p>' : ''}`;
-  let assets = '';
-  if (!tag && !notes) {
-    /* a post gets a card when it has a cover or audio; the card follows the visitor's choice of language */
+  if (!tag && !notes && items.length) {
+    /* the list follows the visitor's choice of language, made with the Language button */
     const chosen = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
     if (chosen) res.setHeader('Set-Cookie', `lang=${chosen}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
     const lang = chosen || /(?:^|;\s*)lang=(en|zh)\b/.exec(req.headers.cookie || '')?.[1] || 'en';
-    const index = await listen.audioIndex(read);
-    let audible = false;
-    for (const i of items) {
-      const p = i.e && cardData(i.e, lang, index);
-      if (!p || !(p.cover || p.audio)) continue;
-      i.card = listen.card(p, menuFor(p));
-      audible ||= !!p.audio;
-      assets = `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}`;
-    }
-    if (audible) assets += listen.playerAssets();
-  }
-  body += years(items, true) + assets;
+    const index = await listen.audioIndex(read), posts = items.map(i => cardData(i.e, lang, index));
+    const links = Object.entries(LANGS).filter(([k]) => k === 'en' || items.some(i => i.e[k])).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog?lang=${k}`, current: k === lang }));
+    body += listen.blogList(posts, menuFor, links.length > 1 ? listen.langMenu(lang, links) : '')
+      + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.playerAssets() : ''}`;
+  } else body += years(items, true);
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';
   res.send(page(title, body, 'allpubs', !notes));
 }

@@ -36,7 +36,7 @@ the repository. `/audio/<post-id>/<lang>.mp3` checks that the post is published 
 (12 hours) on the Blob CDN, which serves byte ranges, so seeking works and no file passes through a function.
 
 ## A new post's cover
-    node cover.mjs picture.jpg <post-id> --zoom 2 --focus "57,62" --alt-en "What the picture shows" --alt-zh "图片内容"
+    node cover.mjs picture.jpg <post-id> --zoom 2 --focus "57,62" --wide-zoom 1.1 --wide-focus "51,62" --alt-en "What the picture shows" --alt-zh "图片内容"
 No words go on the picture, and both languages share it. `--focus` is the point (percent from left, top) to centre
 on. Use a picture at least 1400 px square after cropping. Then deploy the site.
 
