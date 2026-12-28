@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as listen from './_listen.js';
 
 const DAYS = 30;
 const password = () => process.env.ADMIN_PASSWORD || '';
@@ -52,7 +53,8 @@ const milestones = () => { try { return JSON.parse(readFileSync(join(process.cwd
 const clip = t => t.length > 140 ? t.slice(0, 140) + '…' : t || 'Photo';
 /* the same look as Publications: a year on the left, a line of text and a quiet second line */
 const link = (url, text) => /^https:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : text;
-const item = (i, full) => i.m ? `<li><p class="t">${link(i.m.u, esc(i.m.t))}</p>${i.m.d ? `<p class="au">${esc(i.m.d)}</p>` : ''}</li>`
+const item = (i, full) => i.card ? `<li>${i.card}</li>`
+  : i.m ? `<li><p class="t">${link(i.m.u, esc(i.m.t))}</p>${i.m.d ? `<p class="au">${esc(i.m.d)}</p>` : ''}</li>`
   : i.e.kind === 'post' ? `<li><p class="t"><a href="/blog/${i.e.id}">${esc(i.e.title || 'Untitled')}</a></p><p class="au">${long(i.e.date)}</p></li>`
   : full ? `<li><div class="t">${i.e.html}</div><p class="au">${long(i.e.date)}${tagLinks(i.e) ? ' · <span class="tags">' + tagLinks(i.e) + '</span>' : ''}</p></li>`
   : `<li><p class="t">${esc(clip(plain(i.e.html)))}</p><p class="au">${long(i.e.date)}</p></li>`;
@@ -117,8 +119,9 @@ async function bilingualPage(req, res, e) {
   res.setHeader('Set-Cookie', `lang=${asked}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
   const v = asked === 'en' ? e : e.zh, L = LANGS[asked], url = `https://chenjie.bio/blog/${id}?lang=`;
   const sw = Object.entries(LANGS).map(([k, l]) => `<a href="/blog/${id}?lang=${k}" lang="${l.code}" hreflang="${l.code}"${k === asked ? ' aria-current="page"' : ''}>${l.name}</a>`).join('');
+  const top = await topStrip(e, asked);
   const body = `<div class="posthead"><p class="cap">${L.date(e.date)}</p><div class="lang" role="group" aria-label="${asked === 'en' ? 'Language' : '语言'}">${sw}</div></div>
-<h1>${asked === 'zh' ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>${v.sub ? `<p class="dek" style="font-size:1.3em;color:var(--mute)">${asked === 'zh' ? phrases(esc(v.sub)) : esc(v.sub)}</p>` : ''}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
+<h1>${asked === 'zh' ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>${v.sub ? `<p class="dek" style="font-size:1.3em;color:var(--mute)">${asked === 'zh' ? phrases(esc(v.sub)) : esc(v.sub)}</p>` : ''}${top}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
 ${asked === 'zh' ? zhBody(v.html) : v.html}
 <p class="tags">${tagLinks(e)}</p>
 ${shareRow(url + asked, v.title, asked === 'zh')}
@@ -198,14 +201,16 @@ const SHARE_CSS = `.share{margin:44px 0 28px;padding-top:22px;border-top:1px sol
 .share svg{width:19px;height:19px;fill:currentColor}.share svg.line{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .share .said{display:block;min-height:1.6em;margin-top:8px;font:400 .85rem/1.6 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute)}
 @media(max-width:560px){.share .icons{display:grid;grid-template-columns:repeat(5,44px);gap:12px}}`;
-function shareRow(url, title, zh) {
+function shareBox(url, title, zh, menu) {
   const u = encodeURIComponent(url), t = encodeURIComponent(title), tu = encodeURIComponent(`${title} ${url}`);
   const L = zh ? { head: '分享', to: n => `分享到 ${n}`, email: '用邮件分享', copy: '复制链接', more: '更多分享方式', done: '链接已复制', fail: '无法复制，链接是：' }
     : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ' };
-  const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${ICONS[icon]}</a>`;
-  const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${ICONS[icon]}</button>`;
-  return `<style>${SHARE_CSS}</style>
-<div class="share" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}"><p class="cap">${L.head}</p><div class="icons">${[
+  /* the menu shows each name beside its icon */
+  const NAMES = { linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', reddit: 'Reddit', threads: 'Threads', bluesky: 'Bluesky', email: zh ? '邮件' : 'Email', copy: L.copy, more: zh ? '更多' : 'More' };
+  const inside = icon => ICONS[icon] + (menu ? `<span>${NAMES[icon]}</span>` : '');
+  const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${inside(icon)}</a>`;
+  const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${inside(icon)}</button>`;
+  return `<div class="share${menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}"><p class="cap">${L.head}</p><div class="icons">${[
     a('linkedin', L.to('LinkedIn'), `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
     a('x', L.to('X'), `https://x.com/intent/tweet?text=${t}&url=${u}`),
     a('facebook', L.to('Facebook'), `https://www.facebook.com/sharer/sharer.php?u=${u}`),
@@ -214,8 +219,11 @@ function shareRow(url, title, zh) {
     a('bluesky', L.to('Bluesky'), `https://bsky.app/intent/compose?text=${tu}`),
     a('email', L.email, `mailto:?subject=${t}&body=${encodeURIComponent(`${title}\n\n${url}`)}`, false),
     button('copy', L.copy), button('more', L.more),
-  ].join('')}</div><span class="said" role="status"></span></div><script>
-(box=>{const said=box.querySelector('[role=status]'),url=box.dataset.url;let timer;
+  ].join('')}</div><span class="said" role="status"></span></div>`;
+}
+/* wires every share box on the page that is not wired yet */
+const SHARE_JS = `<script>
+document.querySelectorAll('.share:not([data-wired])').forEach(box=>{box.dataset.wired=1;const said=box.querySelector('[role=status]'),url=box.dataset.url;let timer;
  const copy=box.querySelector('[data-do=copy]'),more=box.querySelector('[data-do=more]');
  copy.hidden=false;more.hidden=!navigator.share;
  const say=t=>{clearTimeout(timer);said.textContent=t};
@@ -223,8 +231,23 @@ function shareRow(url, title, zh) {
  copy.addEventListener('click',async()=>{say('');let ok=true;try{await navigator.clipboard.writeText(url)}catch{ok=old()}
   say(ok?box.dataset.done:box.dataset.fail+url);if(ok)timer=setTimeout(()=>say(''),4000)});
  more.addEventListener('click',()=>navigator.share({title:box.dataset.title,url}).catch(()=>{}));
-})(document.currentScript.previousElementSibling);
+});
 </script>`;
+const shareRow = (url, title, zh) => `<style>${SHARE_CSS}</style>
+${shareBox(url, title, zh)}${SHARE_JS}`;
+
+/* What a card shows for a post in one language. Posts in a single language have no ?lang in their address. */
+const isZh = e => { const words = plain(e.title + e.html); return (words.match(/[\u4e00-\u9fff]/g) || []).length > words.length * 0.3; };
+function cardData(e, asked, index) {
+  const lang = e.zh ? asked : isZh(e) ? 'zh' : 'en', v = e.zh && lang === 'zh' ? e.zh : e;
+  return { id: e.id, lang, both: !!e.zh, href: `/blog/${e.id}${e.zh ? '?lang=' + lang : ''}`, title: v.title || 'Untitled', date: LANGS[lang].date(e.date),
+    excerpt: v.sub || unesc(plain(v.html)).slice(0, 220), cover: listen.cover(e.id, lang, v.title), audio: index[`${e.id}-${lang}`] };
+}
+const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
+/* the cover strip at the top of an article, and the player if there is something to play */
+async function topStrip(e, lang) {
+  const p = cardData(e, lang, await listen.audioIndex(read)), html = listen.strip(p, menuFor(p));
+  return html && html + listen.cardAssets() + (p.audio ? listen.playerAssets() : '') + '\n';
 }
 
 /* public pages borrow the head and the bar of the homepage */
@@ -252,9 +275,9 @@ async function blog(req, res) {
     const e = all.find(x => x.id === id && x.kind === 'post');
     if (!e) return res.status(404).send(page('Not found', '<h1>Not found</h1><p><a href="/blog">← Blog</a></p>'));
     if (e.zh) return await bilingualPage(req, res, e);
-    const url = `${SITE}/blog/${e.id}`, words = plain(e.title + e.html), zh = (words.match(/[\u4e00-\u9fff]/g) || []).length > words.length * 0.3;
+    const url = `${SITE}/blog/${e.id}`, zh = isZh(e), top = await topStrip(e, zh ? 'zh' : 'en');
     const meta = await previewTags(e, e, url, zh);
-    return res.send(page(e.title, `<p class="cap">${long(e.date)}</p>\n<h1>${esc(e.title)}</h1>${e.sub ? `<p style="font-size:1.3rem;color:var(--mute)">${esc(e.sub)}</p>` : ''}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`, 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
+    return res.send(page(e.title, `<p class="cap">${long(e.date)}</p>\n<h1>${esc(e.title)}</h1>${e.sub ? `<p style="font-size:1.3rem;color:var(--mute)">${esc(e.sub)}</p>` : ''}${top}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`, 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';
@@ -262,7 +285,24 @@ async function blog(req, res) {
   const items = timeline(shown, notes && !tag);
   const title = tag ? '#' + tag : notes ? 'Updates' : 'Blog';
   let body = `<h2>${esc(title)}</h2>${tag ? '<p><a href="/blog">← Blog</a></p>' : ''}`;
-  body += years(items, true);
+  let assets = '';
+  if (!tag && !notes) {
+    /* a post gets a card when it has a cover or audio; the card follows the visitor's choice of language */
+    const chosen = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
+    if (chosen) res.setHeader('Set-Cookie', `lang=${chosen}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
+    const lang = chosen || /(?:^|;\s*)lang=(en|zh)\b/.exec(req.headers.cookie || '')?.[1] || 'en';
+    const index = await listen.audioIndex(read);
+    let audible = false;
+    for (const i of items) {
+      const p = i.e && cardData(i.e, lang, index);
+      if (!p || !(p.cover || p.audio)) continue;
+      i.card = listen.card(p, menuFor(p));
+      audible ||= !!p.audio;
+      assets = `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}`;
+    }
+    if (audible) assets += listen.playerAssets();
+  }
+  body += years(items, true) + assets;
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';
   res.send(page(title, body, 'allpubs', !notes));
 }
@@ -439,6 +479,8 @@ export default async function handler(req, res) {
       if (op === 'feed') return await feed(req, res);
       if (op === 'media') return await media(req, res);
       if (op === 'card') return await card(req, res);
+      if (op === 'audio') return await listen.audio(req, res, read, today());
+      if (op === 'podcast') return await listen.podcast(req, res, read, today(), html => unesc(plain(html)).slice(0, 300));
       if (op === 'entries') {
         res.setHeader('Cache-Control', 'no-store');
         return signedIn(req) ? res.json(await entries()) : res.status(401).json({ error: 'signed out' });

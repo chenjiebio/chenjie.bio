@@ -20,6 +20,13 @@
 !gallery/logos/*
 !gallery/share/
 !gallery/share/*.jpg
+!gallery/covers/
+!gallery/covers/*.jpg
+!gallery/covers/*.json
+# makes a post's cover; attaches audio to a post
+!cover.mjs
+!audio.mjs
+!AUDIO.md
 # writing: the sources the online editor saves, and what turns them into pages
 !writing.py
 # publishes an article with an English and a Chinese version

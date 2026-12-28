@@ -2,7 +2,7 @@
   "cleanUrls": true,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{index.html,publications.html,milestones.json,gallery/share/*.jpg}"
+      "includeFiles": "{index.html,publications.html,milestones.json,gallery/share/*.jpg,gallery/covers/*.{jpg,json}}"
     }
   },
   "rewrites": [
@@ -17,6 +17,14 @@
     {
       "source": "/blog/:id",
       "destination": "/api?op=blog&id=:id"
+    },
+    {
+      "source": "/audio/:id/:lang.mp3",
+      "destination": "/api?op=audio&id=:id&lang=:lang"
+    },
+    {
+      "source": "/podcast/:lang.xml",
+      "destination": "/api?op=podcast&lang=:lang"
     }
   ],
   "redirects": [
