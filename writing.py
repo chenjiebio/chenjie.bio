@@ -40,6 +40,7 @@ def entries(folder):
 def build():
     home = (ROOT / "index.html").read_text(encoding="utf-8")
     head = home[:home.index("</head>")]
+    head = re.sub(r'<meta (?:name="description"|property="og:)[^>]*>\n|<script type="application/ld\+json">.*?</script>\n', "", head)
     nav = re.search(r"<nav>.*?</nav>", home, re.S)[0]
     nav = nav.replace('href="#"', 'href="../index.html"').replace('href="#', 'href="../index.html#')
 
@@ -77,9 +78,9 @@ def build():
         title = str(meta.get("title") or "Untitled")
         inner = markdown(body).replace('src="/', 'src="../')
         (blog / f"{slug(stem)}.html").write_text(page(title,
-            f'<p class="cap">{d:%B %-d, %Y}</p>\n<h1>{html.escape(title)}</h1>\n{inner}\n<p><a href="index.html">← All writing</a></p>'), encoding="utf-8")
+            f'<p class="cap">{d:%B %-d, %Y}</p>\n<h1>{html.escape(title)}</h1>\n{inner}\n<p><a href="index.html">← All updates</a></p>'), encoding="utf-8")
 
-    everything = "<h1>Writing</h1>\n"
+    everything = "<h1>Updates</h1>\n"
     if notes:
         everything += "<h2>Updates</h2>\n" + ul(note_rows("../", notes)) + "\n"
     if posts:
@@ -91,7 +92,7 @@ def build():
     # the homepage holds one screen: the newest few of each
     new = ul(note_rows("", notes[:2]) + post_rows("blog/", posts[:3]))
     if new:
-        new += '<p class="more"><a href="blog/index.html">All writing →</a></p>'
+        new += '<p class="more"><a href="blog/index.html">All updates →</a></p>'
     else:
         new = '<p class="soon">First post coming soon.</p>'
     home = re.sub(r"(<!--posts-->).*?(<!--/posts-->)", lambda m: m[1] + new + m[2], home, flags=re.S)

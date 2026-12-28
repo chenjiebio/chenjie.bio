@@ -1,0 +1,56 @@
+{
+  "cleanUrls": true,
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{index,publications}.html,milestones.json"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/updates",
+      "destination": "/api?op=blog&view=updates"
+    },
+    {
+      "source": "/blog",
+      "destination": "/api?op=blog"
+    },
+    {
+      "source": "/blog/:id",
+      "destination": "/api?op=blog&id=:id"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/tools",
+      "destination": "/resources",
+      "permanent": true
+    },
+    {
+      "source": "/cv",
+      "destination": "/blog",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.chenjie.bio"
+        }
+      ],
+      "destination": "https://chenjie.bio/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.chenjie.bio"
+        }
+      ],
+      "destination": "https://chenjie.bio/:path*",
+      "permanent": true
+    }
+  ]
+}

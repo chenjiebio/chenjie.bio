@@ -1,0 +1,13 @@
+{
+  "name": "chenjie-bio",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@vercel/blob": "^3.0.1",
+    "sanitize-html": "^2.19.0"
+  },
+  "overrides": {
+    "htmlparser2": "^10.0.0"
+  }
+}

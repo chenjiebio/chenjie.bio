@@ -125,7 +125,7 @@ dialog small{display:block;color:#aaa}dialog a{font-size:.85rem;color:var(--yell
 dialog button{position:fixed;border:0;background:none;color:#fff;cursor:pointer;font:300 3rem/1 Inter,sans-serif;padding:12px 18px}
 .x{top:8px;right:8px}.nav-b{top:45%}.prev{left:4px}.next{right:4px}
 .logo{white-space:nowrap;padding-right:16px}.links{min-width:0}
-@media(min-width:761px) and (max-width:1360px){.links a{padding:0 14px;letter-spacing:.1em}.logo{padding-left:24px}}
+@media(min-width:761px) and (max-width:1560px){.links a{padding:0 14px;letter-spacing:.1em;white-space:nowrap}.logo{padding-left:24px}}
 /* hero with particle story */
 nav{background:rgba(247,246,243,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .strip{display:grid;grid-template-columns:repeat(4,1fr);background:#000}
@@ -183,10 +183,6 @@ nav{border-bottom-color:transparent}
 .stage::after{display:none}
 #research .statement{margin:clamp(24px,3vw,40px) 0 clamp(36px,4.5vw,64px);color:#fff;font-family:Newsreader,Georgia,serif;font-weight:400;font-size:clamp(1.8rem,2.9vw,3.4rem);line-height:1.14;letter-spacing:-.022em}
 #research .statement em,#research .statement .prog-word{color:var(--yellow)}
-/* "therapies" is written in from the left, then glows once */
-#research .statement em{display:inline-block;padding:0 .14em;margin:0 -.14em;-webkit-mask:linear-gradient(90deg,#000 33.4%,transparent 50%) 0 0/300% 100% no-repeat;mask:linear-gradient(90deg,#000 33.4%,transparent 50%) 0 0/300% 100% no-repeat;transition:-webkit-mask-position 1.4s cubic-bezier(.45,.05,.35,1),mask-position 1.4s cubic-bezier(.45,.05,.35,1);animation:written 2.6s ease .9s}
-#research .statement em.wait{-webkit-mask-position:100% 0;mask-position:100% 0;transition:none;animation:none}
-@keyframes written{35%{text-shadow:0 0 .35em rgba(255,226,120,.85)}}
 #research .statement .prog-word i::after{background:var(--yellow)}
 #research .statement .prog-word i.cut::after{background:#fff}
 @media(max-width:980px){#research .statement br{display:none}}
@@ -252,19 +248,17 @@ nav{border-bottom-color:transparent}
 /* gallery page: four framed images with room around them, never blown up past their sharpness */
 .strip{display:block;background:var(--cream);padding:clamp(56px,7vw,96px) var(--pad)}
 .strip h2{margin:0 0 clamp(28px,5svh,56px)}
-.strip .shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2.4vw,36px);align-items:start;width:100%;max-width:1480px;margin:0 auto}
+.strip .shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2.4vw,36px);align-items:start;width:100%;max-width:1800px;margin:0 auto}
 .strip .shots button{display:block;aspect-ratio:auto;overflow:visible;color:var(--ink);text-decoration:none}
-.strip .shots img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:4px;background:#000;box-shadow:0 18px 40px -22px rgba(60,10,35,.55);transition:transform .35s,box-shadow .35s}
-.strip .shots button:hover img{transform:translateY(-8px);box-shadow:0 30px 52px -22px rgba(60,10,35,.6)}
+.strip .shots img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:4px;background:#000;box-shadow:0 18px 40px -22px rgba(60,10,35,.55);transition:transform .35s,box-shadow .35s}
+.strip .shots button:hover img{box-shadow:0 30px 52px -22px rgba(60,10,35,.6)}
 .strip .shots span{position:static;display:block;padding:16px 0 0;background:none;opacity:1;color:var(--ink);font:400 clamp(1.05rem,1.35vw,1.4rem)/1.25 Newsreader,Georgia,serif}
-@media(min-width:861px){.strip .shots button:nth-child(even){margin-top:clamp(28px,6svh,64px)}}
 @media(max-width:860px){.strip .shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:861px) and (min-height:600px){.strip{display:flex;flex-direction:column;justify-content:center;height:auto;padding-top:40px;padding-bottom:40px}}
 /* gallery: the same page whether you scroll to it or click the menu; a click opens the picture */
-.strip h2{width:100%;max-width:1480px;margin-left:auto;margin-right:auto}
+.strip h2{width:100%;max-width:1800px;margin-left:auto;margin-right:auto}
 .strip .shots button{display:block;border:0;padding:0;background:none;text-align:left;cursor:zoom-in;color:var(--ink);font:inherit}
-.strip .shots button:hover img,.strip .shots button:focus-visible img{transform:translateY(-8px);box-shadow:0 30px 52px -22px rgba(60,10,35,.6)}
-@media(min-width:861px){.strip .shots button:nth-child(even){margin-top:clamp(28px,6svh,64px)}}
+.strip .shots button:hover img,.strip .shots button:focus-visible img{box-shadow:0 30px 52px -22px rgba(60,10,35,.6)}
 dialog figure{width:min(92vw,68vh,720px)}
 @media(min-width:861px) and (min-height:600px){
   footer{scroll-snap-align:start;scroll-snap-stop:always;min-height:calc(100svh - 58px);display:flex;flex-direction:column;justify-content:center}
@@ -272,8 +266,7 @@ dialog figure{width:min(92vw,68vh,720px)}
 @media(min-width:861px) and (min-height:600px){
   .strip{padding-top:20px;padding-bottom:20px}
   .strip h2{margin-bottom:clamp(14px,3.5svh,48px);font-size:clamp(2.2rem,7svh,4.2rem)}
-  .strip .shots img{max-height:52svh}
-  .strip .shots button:nth-child(even){margin-top:clamp(16px,4svh,56px)}
+  .strip .shots img{max-height:52svh;max-width:52svh}
   .page section{padding-top:clamp(12px,2.6svh,44px);padding-bottom:clamp(12px,2.6svh,44px)}
   .page h2{font-size:clamp(2.2rem,7svh,4.2rem)}
   .page .rows li{padding-top:clamp(7px,1.5svh,18px);padding-bottom:clamp(7px,1.5svh,18px)}
@@ -332,11 +325,17 @@ dialog figure{width:min(92vw,68vh,720px)}
 .strip .shots button{flex:0 0 clamp(230px,28.5%,380px);scroll-snap-align:start}
 .strip .shots.drag{cursor:grabbing;scroll-snap-type:none}
 .strip .shots.drag button{cursor:grabbing}
-.slide{display:flex;justify-content:flex-end;gap:12px;width:100%;max-width:1480px;margin:0 auto}
+.shotwrap{position:relative;width:100%;max-width:1800px;margin:0 auto}
+.slide{position:absolute;inset:0;pointer-events:none}
 .slide[hidden]{display:none}
-.slide button{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--berry);background:transparent;color:var(--berry);font:400 1.5rem/1 Inter,sans-serif;cursor:pointer}
+.slide button{position:absolute;top:var(--y,42%);transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:1.5px solid var(--berry);background:rgba(247,246,243,.94);color:var(--berry);font:400 1.4rem/1 Inter,sans-serif;cursor:pointer;pointer-events:auto;box-shadow:0 6px 18px -6px rgba(40,0,20,.45);transition:background .2s,color .2s,opacity .2s}
+.slide button:first-child{left:-48px}.slide button:last-child{right:-48px}
 .slide button:hover:not(:disabled){background:var(--berry);color:#fff}
-.slide button:disabled{opacity:.28;cursor:default}
+.slide button:disabled{border-color:#b9b4ac;color:#b9b4ac;cursor:default;box-shadow:0 6px 18px -8px rgba(40,0,20,.3)}
+@media(max-width:1100px){.slide button:first-child{left:6px}.slide button:last-child{right:6px}}
+@media(max-width:760px){.slide button{width:40px;height:40px;font-size:1.3rem}.slide button:first-child{left:6px}.slide button:last-child{right:6px}}
+/* four pictures, four columns: on a wide screen all of them are shown, and the arrows only appear if there are more */
+@media(min-width:861px){.strip .shots button{flex:0 0 calc((100% - 3*clamp(16px,2.4vw,36px))/4)}}
 @media(max-width:760px){.strip .shots button{flex-basis:74%}}
 #about canvas.me{--p:clamp(240px,23vw,340px)}
 @media(max-width:860px){#about canvas.me{--p:280px}}
@@ -379,7 +378,7 @@ dialog figure{width:min(92vw,68vh,720px)}
 .stage .slogan p.more{margin-top:22px;font:400 clamp(1.15rem,1.85vw,2.1rem)/1.4 Newsreader,Georgia,serif;text-transform:none;letter-spacing:0}
 @media(max-width:900px){.stage .slogan p.more{white-space:normal}.stage .slogan{right:clamp(20px,5vw,90px)}}
 /* the portrait is the photograph itself */
-#about .mewrap img.me{display:block;width:100%;height:auto;aspect-ratio:4/3;border-radius:6px}
+#about .mewrap img.me{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
 #about .mewrap figcaption{opacity:1;text-align:center}
 #about .mewrap{width:clamp(280px,32vw,500px)}
 @media(max-width:860px){#about .mewrap{width:min(100%,460px)}}
@@ -402,17 +401,167 @@ dialog figure{width:min(92vw,68vh,720px)}
 @media(min-width:981px){
 #about{grid-template-columns:auto minmax(0,1fr);justify-content:start;align-items:center;column-gap:clamp(36px,4vw,80px);padding-left:clamp(20px,4.2vw,80px);padding-right:clamp(20px,4.2vw,80px)}
 #about .mewrap{width:clamp(300px,31vw,540px)}
-#about .about{width:100%;max-width:none;font-size:clamp(1.05rem,min(2.45svh,1.42vw),1.5rem)}
+#about .about{width:100%;max-width:none;font-size:clamp(1.05rem,min(2.15svh,1.42vw),1.5rem)}
 #about .about h2{margin:0 0 clamp(18px,3.4svh,36px)}
 #about .about p{font-size:1em;line-height:1.66;margin:0 0 .9em;text-wrap:pretty;hanging-punctuation:first}
 #about .social{margin-top:clamp(18px,3svh,32px);gap:10px}
 #about .social a{width:38px;height:38px}
 #about .mewrap figcaption{margin-top:18px;font-size:clamp(1.4rem,1.8vw,1.8rem)}
 }
+.contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,110px);align-items:center}
+.contact>div:first-child>a{font-size:clamp(1.8rem,3.4vw,3.6rem)}
+#msg{display:grid;grid-template-columns:1fr 1fr;gap:16px}#msg label{display:grid;gap:6px;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase}#msg .w{grid-column:1/-1}
+#msg input,#msg textarea{width:100%;min-width:0;font:400 16px/1.4 Inter,Arial,sans-serif;letter-spacing:0;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:11px 14px;outline:0;resize:vertical}
+#msg input:focus,#msg textarea:focus{border-color:var(--yellow);background:rgba(255,255,255,.16)}
+#msg .hp{position:absolute;left:-9999px}
+#msg button{font:600 .75rem Inter,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;background:var(--yellow);color:var(--berry);border:0;border-radius:30px;padding:14px 30px;cursor:pointer}#msg button:disabled{opacity:.5}#msg span{margin-left:16px}
+@media(max-width:860px){.contact{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){#msg{grid-template-columns:minmax(0,1fr)}}
+/* phones: the menu stays above the first screen, and the headline keeps its two lines */
+@media(max-width:760px){nav{position:relative}.stage.stage{margin-top:0;height:calc(100svh - 110px);min-height:520px}.stage .slogan br{display:inline}.stage .slogan p:not(.more){font-size:clamp(1.8rem,10vw,3.4rem);white-space:nowrap}.stage .slogan{left:20px;right:20px}}
+/* the film beside the headline; its white background is multiplied into the cream of the page */
+.stage video.film,.stage img.film{position:absolute;right:clamp(12px,3.5vw,90px);top:50%;transform:translateY(-44%);width:min(36vw,72svh);aspect-ratio:1;object-fit:cover;mix-blend-mode:multiply;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 62%,transparent 71%);mask-image:radial-gradient(circle,#000 62%,transparent 71%)}
+@media(max-width:900px){.stage.stage video.film,.stage.stage img.film{top:auto;bottom:8px;left:0;right:0;margin:auto;transform:none;width:min(84vw,38svh)}.stage.stage .slogan{top:32%}}
+/* Updates and Contact are each their own page */
+@media(min-width:861px) and (min-height:600px){
+  .page.end{display:block;min-height:0;scroll-snap-align:none;scroll-snap-stop:normal}
+  .page.end section{display:grid;align-content:center;min-height:calc(100svh - 58px);box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always}
+  .page.end footer{display:flex;flex-direction:column;justify-content:center;min-height:calc(100svh - 58px);box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;padding-top:clamp(40px,7svh,90px);padding-bottom:clamp(40px,7svh,90px)}
+}
+@media(min-width:861px) and (min-height:600px) and (max-height:780px){#writing .rows li:nth-child(n+6){display:none}}
+/* Contact: a full page, so everything on it is larger */
+@media(min-width:861px){
+  footer .cap{font:300 clamp(3rem,9svh,6.4rem)/1 Newsreader,Georgia,serif;letter-spacing:-.02em;text-transform:none;margin:0 0 clamp(16px,3svh,32px)}
+  footer .lede{margin:0 0 clamp(24px,5svh,56px);max-width:30ch;font:300 clamp(1.25rem,2.4svh,1.7rem)/1.4 Newsreader,Georgia,serif;color:rgba(255,255,255,.88)}
+  .contact{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center}
+  .contact>div:first-child>a{font-size:clamp(1.8rem,3.2vw,3.2rem)}
+  footer .social{gap:14px;margin-top:clamp(24px,4svh,44px)}
+  footer .social a{width:clamp(44px,6svh,56px);height:clamp(44px,6svh,56px)}
+  footer .social svg{width:46%;height:46%}
+  #msg{gap:clamp(14px,2.4svh,24px) 18px}
+  #msg label{font-size:.8rem;gap:8px}
+  #msg input,#msg textarea{font-size:clamp(16px,2.2svh,19px);padding:clamp(12px,2svh,18px) 18px;border-radius:12px}
+  #msg textarea{min-height:clamp(120px,26svh,260px)}
+  #msg button{font-size:.85rem;padding:clamp(14px,2.2svh,19px) 40px}
+}
+.page.end section.pubs{display:flex;flex-direction:column;justify-content:center}
+#writing .yr .t a{color:inherit}
+/* ===== phones: one calm column, a small menu, fewer things on screen ===== */
+nav .menu{display:none}
+@media(max-width:760px){
+  html{-webkit-text-size-adjust:100%}
+  nav{position:sticky;top:0;z-index:20;flex-direction:row;align-items:center;justify-content:space-between;height:56px;background:var(--cream);border-bottom:1px solid var(--line)}
+  nav .logo{align-self:center;padding:0 0 0 var(--pad);font-size:1.25rem}
+  nav .menu{display:block;width:56px;height:56px;border:0;cursor:pointer;background:
+    linear-gradient(var(--berry),var(--berry)) center 19px/22px 2px no-repeat,
+    linear-gradient(var(--berry),var(--berry)) center 27px/22px 2px no-repeat,
+    linear-gradient(var(--berry),var(--berry)) center 35px/22px 2px no-repeat}
+  nav.open .menu{background:linear-gradient(45deg,transparent 46%,var(--berry) 46% 54%,transparent 54%) center/24px 24px no-repeat,linear-gradient(-45deg,transparent 46%,var(--berry) 46% 54%,transparent 54%) center/24px 24px no-repeat}
+  nav .links{display:none;position:absolute;top:56px;left:0;right:0;flex-direction:column;overflow:visible;background:var(--cream);border-top:0;border-bottom:1px solid var(--line);box-shadow:0 18px 30px rgba(60,20,40,.10)}
+  nav.open .links{display:flex}
+  nav .links a{display:block;padding:17px var(--pad);border-left:0;border-top:1px solid var(--line);font-size:.82rem;letter-spacing:.14em}
+  .stage.stage{height:calc(100svh - 56px);min-height:500px}
+  /* About: the name sits clear of the heading */
+  .mewrap figcaption{margin:12px 0 30px}
+  /* Publications on the homepage: the title and the journal, no author lists (the full list has them) */
+  #publications .au{font-size:0;line-height:0}
+  #publications .au em{display:block;font-size:.88rem;line-height:1.4;margin-top:2px}
+  /* Contact */
+  footer .lede{margin:0 0 22px}
+  footer{padding-top:48px;padding-bottom:40px}
+  footer .social{margin-top:26px}
+  #msg{margin-top:26px}
+  .page.end section.pubs{background:var(--cream)}
+}
+/* phones: the same page-by-page feel as on a computer. Each part fills the screen; a gentle snap
+   (not forced, because some parts are taller than a phone screen) settles on the top of the nearest one. */
+@media(max-width:760px){
+  html:has(.stage){scroll-snap-type:y proximity;scroll-padding-top:56px}
+  .stage,#about,#research,.strip,#publications,#writing,#contact{scroll-snap-align:start;box-sizing:border-box;min-height:calc(100svh - 56px)}
+  #about{align-content:center}
+  .pubs,.strip{display:flex;flex-direction:column;justify-content:center}
+  #contact{display:flex;flex-direction:column;justify-content:center}
+}
+/* a place in the About text that, when tapped, swaps the photograph and its caption */
+#about .mewrap img.me,#about .mewrap figcaption{transition:opacity .3s ease}
+#about .place{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;border-bottom:1.5px dotted var(--berry);transition:color .2s,border-color .2s}
+#about .place:hover,#about .place[aria-pressed="true"]{color:var(--berry);border-bottom-style:solid}
+/* the motto under the About heading */
+#about .about h2{color:var(--ink)}
+#about .about p.quote{font-family:'Newsreader',Georgia,serif;font-style:normal;font-weight:400;font-size:clamp(1.15rem,1.7vw,1.6rem);line-height:1.35;color:var(--berry);margin:calc(-1*clamp(6px,1.4svh,16px)) 0 clamp(12px,2.2svh,24px);max-width:none;text-wrap:balance;hanging-punctuation:none}
+@media(min-width:981px) and (max-height:720px){#about .about p{line-height:1.5}#about .about p.quote{line-height:1.3;font-size:1.05rem}}
+
+/* ====================================================================
+   TYPE SYSTEM, the last word on type. Two families, six roles.
+   Newsreader (serif)  words that are read:    heading, lead, title, body
+   Inter (sans)        words that are used:    label, meta
+   Plus one display style, used once, for the home headline (Inter 600, caps).
+   Weights: Newsreader is always 400 (the logo alone is 500); Inter 300 / 400 / 500 / 600 as listed.
+   ==================================================================== */
+:root{
+ --serif:Newsreader,Georgia,serif;--sans:Inter,"Helvetica Neue",Arial,sans-serif;
+ --h2:clamp(2.4rem,min(4.6vw,7svh),4.1rem);      /* heading: every section and page title */
+ --lead:clamp(1.15rem,1.7vw,1.6rem);              /* lead: the line under a heading */
+ --title:1.3rem;                                  /* title: a paper, an update, a card */
+ --meta:.9rem;                                    /* meta: authors, journal, place */
+ --label:.75rem;                                  /* label: menu, buttons, form fields */
+}
+/* heading */
+h2,.strip h2,.page h2,.pubs h2,.page:not(.end) h2,#about .about h2,#research h2,footer .cap,.tl h2,.allpubs h2{font-family:var(--serif);font-weight:400;font-size:var(--h2);line-height:1.1;letter-spacing:-.02em}
+/* lead */
+.stage .slogan p.more,#about .about p.quote,footer .lede,.tl .lead{font-family:var(--serif);font-weight:400;font-size:var(--lead);line-height:1.4;letter-spacing:0;font-style:normal}
+.tl .soon{font-family:var(--serif);font-weight:400}
+/* title */
+.yr .t,.yr .t a,.feat h3,.card h3{font-family:var(--serif);font-weight:400}
+.yr>span{font-family:var(--serif);font-weight:400}
+/* body */
+#about .about p,.post .rows p{font-family:var(--serif);font-weight:400}
+figcaption,footer a{font-family:var(--serif);font-weight:400}
+#about .mewrap figcaption{font-size:var(--lead)}
+.tl .soon,.feat h3,.card h3{font-size:clamp(1.6rem,2.4vw,2.4rem)}
+@media(min-width:981px) and (max-height:720px){:root{--h2:clamp(2.2rem,6.4svh,4.1rem)}#about .about p.quote{font-size:1.05rem;line-height:1.3}.strip h2{margin-bottom:10px}}
+/* meta */
+.au,.yr .au,.feat .au,.card p,.cards p{font-family:var(--sans);font-weight:300}
+.au strong{font-weight:500}
+/* label */
+nav .links a,footer label,.contact label,button.send,.contact button[type=submit],.stage .copy a{font-family:var(--sans);text-transform:uppercase}
+nav .links a{font-weight:400}
+.logo{font-family:var(--serif);font-weight:500;text-transform:none}
+footer label,.contact label{font-weight:400}
+.contact button[type=submit],button.send,.stage .copy a{font-weight:600;font-size:.82rem}
+#about .mewrap figcaption a{color:inherit;text-decoration:none;border-bottom:1px solid rgba(189,0,92,.4)}
+#about .mewrap figcaption a:hover{border-bottom-color:var(--berry)}
+#about .mewrap img.me{transition:opacity .3s ease}
+#about .mewrap .capbar{display:block;margin-top:14px}
+#about .mewrap figcaption{margin:0 -44px;font-size:.98rem;line-height:1.4;white-space:nowrap;text-align:center}
+#about .mewrap .pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px}
+#about .mewrap .dots{display:flex;gap:7px}
+#about .mewrap .dots i{width:7px;height:7px;border-radius:50%;background:rgba(189,0,92,.25);transition:background .25s,transform .25s}
+#about .mewrap .dots i.on{background:var(--berry);transform:scale(1.25)}
+@media(max-width:860px){#about .mewrap figcaption{margin:0;white-space:normal;text-wrap:balance}}
+#about .mewrap .step{flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--berry);background:transparent;color:var(--berry);font:400 1.25rem/1 Inter,sans-serif;padding:0 0 3px;cursor:pointer;transition:background .2s,color .2s}
+#about .mewrap .step:hover:not(:disabled){background:var(--berry);color:#fff}
+#about .mewrap .step:disabled{border-color:#b9b4ac;color:#b9b4ac;cursor:default}
+#about .place{cursor:pointer;display:inline;-webkit-tap-highlight-color:transparent}
+#about .place:focus-visible{outline:2px solid var(--berry);outline-offset:3px;border-radius:2px}
+@media(max-width:860px){#about .mewrap .capbar{margin-bottom:30px}}
+/* narrow laptop windows: the full menu no longer fits, so it folds into the menu button */
+@media(min-width:761px) and (max-width:1150px){
+  nav .logo{align-self:center;padding:0 0 0 24px;font-size:1.25rem}
+  nav .menu{display:block;width:56px;height:56px;border:0;cursor:pointer;background:
+    linear-gradient(var(--berry),var(--berry)) center 19px/22px 2px no-repeat,
+    linear-gradient(var(--berry),var(--berry)) center 27px/22px 2px no-repeat,
+    linear-gradient(var(--berry),var(--berry)) center 35px/22px 2px no-repeat}
+  nav.open .menu{background:linear-gradient(45deg,transparent 46%,var(--berry) 46% 54%,transparent 54%) center/24px 24px no-repeat,linear-gradient(-45deg,transparent 46%,var(--berry) 46% 54%,transparent 54%) center/24px 24px no-repeat}
+  nav .links{display:none;position:absolute;top:56px;left:0;right:0;flex-direction:column;overflow:visible;background:var(--cream);border-top:0;border-bottom:1px solid var(--line);box-shadow:0 18px 30px rgba(60,20,40,.10)}
+  nav.open .links{display:flex}
+  nav .links a{display:block;padding:17px var(--pad);border-left:0;border-top:1px solid var(--line);font-size:.82rem;letter-spacing:.14em}
+}
+.stage .slogan br{display:inline}
 </style>
 </head>
 <body>
-<nav><a class="logo" href="index.html">Chenjie Shen, Ph.D.</a><div class="links"><a href="index.html#about">About</a><a href="index.html#research">Research</a><a href="index.html#publications">Publications</a><a href="index.html#gallery">Gallery</a><a href="index.html#talks">Talks</a><a href="index.html#honors">Honors</a><a href="index.html#writing">Writing</a><a href="index.html#contact">Contact</a></div></nav>
+<nav><a class="logo" href="index.html">Chenjie Shen, Ph.D.</a><button class="menu" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.parentNode;n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open'))"></button><div class="links" onclick="this.parentNode.classList.remove('open');this.previousSibling.setAttribute('aria-expanded','false')"><a href="index.html#about">About</a><a href="index.html#research">Research</a><a href="index.html#publications">Publications</a><a href="/blog">Blog</a><a href="index.html#gallery">Gallery</a><a href="index.html#writing">Updates</a><a href="/people">People</a><a href="/resources">Resources</a><a href="index.html#contact">Contact</a><a href="/ask" id="asklink" style="display:none">Ask</a></div></nav>
 <main class="allpubs">
 <h2>Publications</h2>
 <div class="yr"><span>2025</span><ul><li><p class="t"><a href="https://doi.org/10.3389/fgene.2025.1608504" target="_blank" rel="noopener">A partially automated method for DNA extraction from marmoset hair follicles to avoid blood chimerism</a></p><p class="au">Stendahl AM, Zhang Q, Lima AC, Mello C, Nemesh J, Peterson S, Castro J, Celino-Brady FT, Ray K, Gao X, Hou Y, <strong>Shen C</strong>, Vigh-Conrad KA, Krienen F, Feng G, McCarroll SA, Conrad DF, Del Rosario RCH. <em>Frontiers in Genetics</em></p></li></ul></div>

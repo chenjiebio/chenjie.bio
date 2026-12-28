@@ -4,10 +4,14 @@
 !.nojekyll
 !CNAME
 !index.html
-!cv.html
 !publications.html
 !gallery/
 !gallery/chenjie.jpg
+!gallery/hero.mp4
+!gallery/hero.jpg
+!gallery/hero.webp
+!gallery/xinshi.jpg
+!gallery/camp.jpg
 !gallery/JoshuaGrover1.jpeg
 !gallery/JoshuaGrover2.jpeg
 !gallery/JoshuaGrover3.jpeg
@@ -27,3 +31,20 @@
 !media/**
 posts/_template.md
 .DS_Store
+# the Vercel version: back end and writing page
+!api/
+!api/**
+!write.html
+!ask.html
+!resources.html
+!people.html
+!milestones.json
+!robots.txt
+!sitemap.xml
+!vercel.json
+!.vercelignore
+!package.json
+!package-lock.json
+.DS_Store
+.vercel
+.env*

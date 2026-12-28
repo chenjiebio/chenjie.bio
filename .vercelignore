@@ -1,0 +1,18 @@
+# Upload nothing except what the website needs: this folder also holds private files
+/*
+!/api
+!/gallery
+!/index.html
+!/publications.html
+!/write.html
+!/ask.html
+!/resources.html
+!/people.html
+!/milestones.json
+!/robots.txt
+!/sitemap.xml
+!/vercel.json
+!/package.json
+!/package-lock.json
+/gallery/me.png
+.DS_Store
