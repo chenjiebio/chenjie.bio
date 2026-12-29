@@ -19,7 +19,8 @@ export function cover(id, lang, title = '') {
   const at = size => `/gallery/covers/${id}${size}.jpg`;
   /* the 3:2 picture for /blog; a cover made without one shows its square, cropped by the page */
   const wide = existsSync(path + '-wide.jpg');
-  return { small: at('-240'), mid: at('-600'), big: at(''), wide: at(wide ? '-wide' : ''), wideSmall: at(wide ? '-wide-900' : '-600'), alt };
+  return { small: at('-240'), mid: at('-600'), big: at(''), wide: at(wide ? '-wide' : ''), wideSmall: at(wide ? '-wide-900' : '-600'),
+    wideFull: existsSync(path + '-wide-2600.jpg') ? at('-wide-2600') : '', alt };
 }
 export async function audioIndex(read) {
   try { return JSON.parse(await read('audio/index.json') || '{}'); }
@@ -33,8 +34,8 @@ const SHARE = line('M12 15V3.500M8 7l4-4 4 4M8 10.500H6v10h12v-10h-2');
 const GLOBE = line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9s.5-6 3.500-9');
 const TICK = line('M5 12.500 10 17.500 19 7');
 const TEXT = {
-  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min`, ai: 'Read by an AI voice' },
-  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟`, ai: 'AI 语音朗读' },
+  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min`, ai: 'Read by an AI voice', read: 'Read the essay', seek: 'Position in the audio' },
+  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟`, ai: 'AI 语音朗读', read: '阅读全文', seek: '播放进度' },
 };
 const minutes = s => Math.max(1, Math.round(s / 60));
 
@@ -55,20 +56,27 @@ export const langMenu = (lang, links) => menu('langmenu end', TEXT[lang].languag
   `<ul>${links.map(l => `<li><a href="${esc(l.href)}" lang="${l.code}" hreflang="${l.code}"${l.current ? ' aria-current="page"' : ''}><span>${l.name}</span>${l.current ? TICK : ''}</a></li>`).join('')}</ul>`);
 /* /blog. p = { id, lang, href, year, date, main, rest, excerpt, cover, audio }; box(p) = the share links */
 const listenWords = p => `${TEXT[p.lang].listen}${p.lang === 'zh' ? '，' : ', '}${TEXT[p.lang].min(minutes(p.audio.duration))}${p.audio.aiVoice !== false ? ' · ' + TEXT[p.lang].ai : ''}`;
-const picture = (p, sizes) => `<a class="bl-pic" href="${p.href}" tabindex="-1"><img src="${p.cover.wideSmall}" srcset="${p.cover.wideSmall} 900w, ${p.cover.wide} 1800w" sizes="${sizes}" width="900" height="600" alt="${esc(p.cover.alt)}"></a>`;
+const picture = (p, sizes) => `<a class="bl-pic" href="${p.href}" tabindex="-1"><img src="${p.cover.wide}" srcset="${p.cover.wideSmall} 900w, ${p.cover.wide} 1800w${p.cover.wideFull ? `, ${p.cover.wideFull} 2600w` : ''}" sizes="${sizes}" width="1800" height="1200" alt="${esc(p.cover.alt)}"></a>`;
+/* the loudness of the recording as bars (measured by audio.mjs when it was attached); it seeks like a slider */
+function waveform(p) {
+  const T = TEXT[p.lang], peaks = p.audio.peaks?.length ? p.audio.peaks : Array(84).fill(30);
+  return `<div class="wave" role="slider" tabindex="0" aria-label="${T.seek}: ${esc(p.title)}" aria-valuemin="0" aria-valuemax="${p.audio.duration}" aria-valuenow="0" data-track="${esc(JSON.stringify(track(p)))}">${peaks.map(v => `<i style="height:${Number(v)}%"></i>`).join('')}</div>`;
+}
+const listenBlock = p => `<div class="bl-listen"><p class="bl-lh"><b>${TEXT[p.lang].listen}</b><span>${TEXT[p.lang].min(minutes(p.audio.duration))}</span>${p.audio.aiVoice !== false ? `<span>${TEXT[p.lang].ai}</span>` : ''}</p>${waveform(p)}</div>`;
 const titles = (p, tag) => `<p class="bl-date">${p.date}</p>
 <${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}${p.rest ? '<span class="vh">:</span>' : ''}</a></${tag}>
 ${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}
 <p class="bl-x">${esc(p.excerpt)}</p>`;
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 const feature = (p, box, language) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
-${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:860px) 100vw, 60vw')}${playButton(p)}</div>` : ''}
+${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:960px) 100vw, max(62vw, calc(150vh - 320px))')}${playButton(p)}</div>` : ''}
 <div class="bl-words">${titles(p, 'h3')}
-<div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? `<span class="bl-len" aria-hidden="true">${listenWords(p)}</span>` : ''}<span class="bl-tools">${language}${shareMenu(p, box)}</span></div></div></article>`;
+<div class="bl-foot">${p.audio ? `${p.cover ? '' : playButton(p)}${listenBlock(p)}` : ''}
+<div class="bl-line"><a class="bl-read" href="${p.href}">${TEXT[p.lang].read} <span aria-hidden="true">→</span></a><span class="bl-tools">${language}${shareMenu(p, box)}</span></div></div></div></article>`;
 const row = (p, box) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
-${p.cover ? picture(p, '(max-width:600px) 112px, 220px') : ''}
+${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:600px) 112px, 220px')}${playButton(p)}</div>` : ''}
 <div class="bl-words">${titles(p, 'h4')}
-<div class="bl-line">${playButton(p)}${p.audio ? `<span class="bl-len" aria-hidden="true">${listenWords(p)}</span>` : ''}<span class="bl-tools">${shareMenu(p, box)}</span></div></div></article>`;
+<div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? `<span class="bl-len" aria-hidden="true">${listenWords(p)}</span>` : ''}<span class="bl-tools">${shareMenu(p, box)}</span></div></div></article>`;
 /* the newest post large, the others below it in small rows under their year */
 export function blogList([first, ...rest], box, language) {
   const years = [...new Set(rest.map(p => p.year))];
@@ -109,22 +117,43 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .post:lang(zh) .arthead h1 .rest{font:400 .66em/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;margin-top:10px}
 .post:lang(zh) .arthead .dek{font-weight:400;line-height:1.85;text-wrap:balance}
 @media(max-width:600px){.actions{gap:28px}.post .arthead{margin-bottom:36px}}
-/* /blog */
-.bl{max-width:1320px}.bl article{margin:0}.bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.bl-feature{display:grid;grid-template-columns:minmax(0,1.53fr) minmax(0,1fr);gap:clamp(28px,4.4vw,64px);align-items:center}.bl-feature.nopic{grid-template-columns:minmax(0,640px)}
-.bl-shot{position:relative}.bl-pic{display:block;border-radius:4px;overflow:hidden;background:#000}.bl-pic img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
-.bl-shot .play{position:absolute;left:clamp(16px,2vw,28px);bottom:clamp(16px,2vw,28px);background:var(--cream);color:var(--berry)}@media(hover:hover){.bl-shot .play:hover{background:#fff}}
-.bl .bl-date{margin:0;font:400 12px/1.4 Inter,"PingFang SC",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--orange)}
-.bl .bl-title{margin:18px 0 0;font:300 clamp(2rem,1rem + 2.3vw,2.9rem)/1.12 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}.bl .bl-title a:hover{color:var(--berry)}
-.bl .bl-sub{margin:10px 0 0;font:italic 400 1.3rem/1.35 Newsreader,Georgia,serif;color:var(--ink);text-wrap:balance}
-.bl .bl-x{margin:18px 0 0;font:300 19px/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:var(--mute);text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.bl [lang=zh-CN] .bl-title{font-weight:400;line-height:1.3;letter-spacing:0;line-break:strict}.bl [lang=zh-CN] .bl-sub{font-style:normal;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}.bl [lang=zh-CN] .bl-x{font-weight:400;font-size:17px;line-height:1.85}
-.bl-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:30px;padding-top:12px;border-top:1px solid var(--line)}.bl-len{font:400 14px/1.4 Inter,"PingFang SC",sans-serif;color:var(--ink)}.bl-tools{display:flex;gap:32px}.bl-len+.bl-tools{margin-left:auto}
-.bl .bl-older{margin:clamp(56px,7vw,96px) 0 0;padding:0;min-height:0;background:none;max-width:880px}.bl .bl-year{margin:0;padding-bottom:12px;border-bottom:1px solid var(--line);font:400 12px/1.4 Inter,sans-serif;letter-spacing:.14em;color:var(--orange)}
-.bl-row{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;padding:28px 0;border-bottom:1px solid var(--line)}.bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-row{padding:28px 0}
-.bl-row .bl-title{margin-top:8px;font-size:1.6rem}.bl-row .bl-sub{font-size:1.05rem;margin-top:4px}.bl-row .bl-x{margin-top:8px;font-size:16px;-webkit-line-clamp:2}.bl .bl-row[lang=zh-CN] .bl-x{font-size:15px}.bl-row .bl-line{margin-top:8px;padding-top:0;border:0}.bl-row .play{width:44px;height:44px}.bl-row .play svg{width:18px;height:18px}.bl-row .bl-len+.bl-tools{margin-left:0}.bl-row .bl-len+.bl-tools{margin-left:16px}
-@media(max-width:860px){.bl-feature{grid-template-columns:minmax(0,1fr);gap:28px}.bl-feature.nopic{max-width:640px}}
-@media(max-width:600px){.bl .bl-row{display:flow-root}.bl-row .bl-pic{float:left;width:104px;margin:4px 16px 8px 0}.bl-row .bl-line{clear:both;padding-top:6px}.bl-row .bl-title{font-size:1.3rem}.bl-row .bl-x{display:none}.bl .bl-x{font-size:17px}}
+/* /blog: the newest post fills the window, picture and text starting and ending on the same lines */
+.allpubs:has(.bl){padding-top:36px}.allpubs:has(.bl)>h2{margin:0 0 32px;font-size:clamp(38px,4vw,60px);line-height:1}
+.bl{--h:max(420px,min(calc(100svh - 215px - max(0px,var(--dock,0px) - 14px)),47vw))}.bl article{margin:0}.bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bl-feature{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(0,1fr);grid-template-rows:minmax(var(--h),auto);column-gap:clamp(36px,4vw,76px)}.bl-feature.nopic{grid-template-columns:minmax(0,640px);grid-template-rows:auto}
+.bl-shot{position:relative}.bl-pic{display:block;border-radius:4px;overflow:hidden;background:#000}.bl-pic img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;object-position:55% 60%}
+.bl-feature .bl-pic{position:absolute;inset:0}.bl-feature .bl-pic img{height:100%;aspect-ratio:auto}
+.bl-feature .bl-words{display:flex;flex-direction:column;min-width:0}
+.bl-shot .play{position:absolute;left:clamp(20px,2.2vw,40px);bottom:clamp(20px,2.2vw,40px);width:clamp(72px,5.6vw,104px);height:auto;aspect-ratio:1;background:var(--cream);color:var(--berry);box-shadow:0 10px 40px rgba(0,0,0,.4);transition:transform .2s,background .2s}
+.bl-shot .play svg{width:52%;height:52%}.bl-shot .play .i-play{margin-left:7%}
+@media(hover:hover){.bl-shot .play:hover{background:#fff;transform:scale(1.05)}}
+.bl .bl-date{margin:0;font:400 12px/1 Inter,"PingFang SC",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--orange)}
+.bl .bl-title{margin:clamp(16px,min(1.5vw,2.6svh),30px) 0 0;font:300 clamp(34px,min(4.15vw,9.2svh),104px)/1.03 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.022em;color:var(--ink);text-wrap:balance}.bl .bl-title a:hover{color:var(--berry)}
+.bl .bl-sub{margin:clamp(10px,min(1vw,1.8svh),20px) 0 0;font:italic 300 clamp(20px,min(1.72vw,3.8svh),43px)/1.25 Newsreader,Georgia,serif;color:var(--ink);text-wrap:balance}
+.bl .bl-x{margin:clamp(14px,min(2vw,3.4svh),40px) 0 0;font:300 clamp(17px,min(1.2vw,2.6svh),30px)/1.55 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:#5d5954;text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-weight:400;font-size:clamp(32px,min(3.6vw,8svh),90px);line-height:1.22;letter-spacing:0;line-break:strict}.bl [lang=zh-CN] .bl-sub{font-style:normal;font-weight:400;font-size:clamp(18px,min(1.5vw,3.3svh),36px);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}.bl [lang=zh-CN] .bl-x{font-weight:400;font-size:clamp(16px,min(1.1vw,2.3svh),27px);line-height:1.85}
+.bl-foot{margin-top:auto;padding-top:24px}
+.bl .bl-lh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-lh b{margin-right:auto;font:400 clamp(21px,1.35vw,32px)/1.2 Newsreader,Georgia,"Songti SC",serif;color:var(--ink)}
+.wave{display:flex;align-items:center;gap:clamp(1px,.16vw,4px);height:clamp(44px,3.2vw,72px);margin:8px 0 8px;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;border-radius:4px}
+.wave i{flex:1;min-width:1px;border-radius:2px;background:rgba(20,20,20,.24);pointer-events:none}.wave i.p{background:var(--berry)}.wave:focus-visible{outline:2px solid var(--berry);outline-offset:3px}
+.bl-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding-top:4px;border-top:1px solid var(--line)}
+.bl-read{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:400 14px/1 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--berry)}.bl-read:hover{text-decoration:underline;text-underline-offset:.3em}
+.bl-tools{display:flex;gap:30px;margin-left:auto}.bl-len{font:400 14px/1.4 Inter,"PingFang SC",sans-serif;color:var(--ink)}
+.bl-feature .bl-line{margin-bottom:-14px}
+.bl-feature .bl-line .sharepanel{top:auto;bottom:calc(100% + 6px)}
+.bl .bl-older{margin:clamp(72px,8vw,120px) 0 0;padding:0;min-height:0;background:none;max-width:880px}.bl .bl-year{margin:0;padding-bottom:12px;border-bottom:1px solid var(--line);font:400 12px/1.4 Inter,sans-serif;letter-spacing:.14em;color:var(--orange)}
+.bl-row{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;border-bottom:1px solid var(--line)}.bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-row{padding:28px 0}
+.bl-row .bl-shot .play{left:8px;bottom:8px;width:44px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.bl .bl-row .bl-title{margin-top:8px;font-size:1.6rem;line-height:1.2}.bl .bl-row .bl-sub{font-size:1.05rem;margin-top:4px}.bl .bl-row .bl-x{margin-top:8px;font-size:16px;-webkit-line-clamp:2}.bl-row .bl-line{margin-top:8px;padding-top:0;border:0}.bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}.bl-row .bl-tools{margin-left:0}.bl-row .bl-len+.bl-tools{margin-left:16px}
+/* no recording: the excerpt sits down by the actions, and the type is a little larger */
+@media(min-width:961px){.bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-x{margin-top:auto;padding-top:28px;font-size:clamp(18px,min(1.45vw,2.9svh),33px)}.bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-foot{margin-top:0}
+.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-title{font-size:clamp(36px,min(4.4vw,10svh),112px)}.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-sub{font-size:clamp(20px,min(1.75vw,3.8svh),42px)}.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-x{font-size:clamp(17px,min(1.3vw,2.6svh),31px);line-height:2}}
+/* phones and tablets: picture, then text, recording and actions */
+@media(max-width:960px),(orientation:portrait) and (max-width:1100px){.bl-feature{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;row-gap:28px}.bl-feature.nopic{max-width:640px}
+.bl-feature .bl-pic{position:static}.bl-feature .bl-pic img{height:auto;aspect-ratio:3/2}.bl-foot{margin-top:0;padding-top:28px}.bl-feature .bl-line{margin-bottom:0}.bl-feature .bl-line .sharepanel{top:calc(100% + 6px);bottom:auto}
+.bl .bl-title{font-size:clamp(34px,7vw,56px)}.bl .bl-sub{font-size:clamp(20px,3.4vw,28px)}.bl .bl-x{font-size:clamp(17px,2.4vw,21px)}
+.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-size:clamp(32px,7vw,52px)}.bl [lang=zh-CN] .bl-sub{font-size:clamp(18px,3vw,26px)}.bl [lang=zh-CN] .bl-x{font-size:clamp(16px,2.2vw,19px)}}
+@media(max-width:600px){.bl .bl-row{display:flow-root}.bl-row .bl-shot{float:left;width:112px;margin:4px 16px 8px 0}.bl-row .bl-line{clear:both;padding-top:6px}.bl .bl-row .bl-title{font-size:1.3rem}.bl .bl-row .bl-x{display:none}.bl .bl-row .bl-title,.bl .bl-row .bl-sub{text-wrap:wrap}.bl-shot .play{width:72px}}
 `;
 
 /* close an open share menu with Escape or a click elsewhere */
@@ -176,6 +205,14 @@ function player() {
   const length = () => Number.isFinite(audio.duration) && audio.duration ? audio.duration : now.duration;
   const at = () => resume || audio.currentTime || 0;
   const label = (el, text) => { el.setAttribute('aria-label', text); el.title = text; };
+  const waves = [...document.querySelectorAll('.wave[data-track]')];
+  let scrubbing = false;
+  function draw(w, t, all) {
+    const bars = w.children, played = t > 0 ? Math.max(1, Math.round(t / all * bars.length)) : 0;
+    for (let i = 0; i < bars.length; i++) bars[i].classList.toggle('p', i < played);
+    w.setAttribute('aria-valuemax', Math.floor(all)); w.setAttribute('aria-valuenow', Math.floor(t));
+    w.setAttribute('aria-valuetext', clock(t) + ' / ' + clock(all));
+  }
 
   function paint() {
     const t = dragging ? Number(range.value) : at(), all = length();
@@ -183,6 +220,7 @@ function player() {
     range.setAttribute('aria-valuetext', `${clock(t)} / ${clock(all)}`);
     $('.pl-now').textContent = clock(t); $('.pl-all').textContent = clock(all);
     const i = now.chapters.findLastIndex(c => c.start <= t + .5);
+    if (!scrubbing) waves.forEach(w => { const tr = JSON.parse(w.dataset.track); tr.key === now.key ? draw(w, t, all) : draw(w, 0, tr.duration); });
     list.querySelectorAll('button').forEach((b, n) => n === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
   }
   function state() {
@@ -197,7 +235,11 @@ function player() {
   const save = () => { if (now && at() > 0) store.set('audio:' + now.key, audio.ended || at() > length() - 5 ? null : String(Math.floor(at()))); };
   /* what was in the player, so that another page of this post can offer to carry on */
   const remember = () => { if (now && !box.hidden) store.set('audio:last', JSON.stringify({ key: now.key, when: Date.now() })); };
-  const dock = () => { document.body.style.paddingBottom = box.hidden ? '' : box.offsetHeight + 'px'; };
+  /* the page makes room for the bar: /blog shortens its picture so that nothing hides behind it */
+  const dock = () => {
+    document.body.style.paddingBottom = box.hidden ? '' : box.offsetHeight + 'px';
+    document.documentElement.style.setProperty('--dock', (box.hidden ? 0 : box.offsetHeight - (list.hidden ? 0 : list.offsetHeight + 8)) + 'px');
+  };
   function seek(t) {
     if (!now) return;
     t = Math.min(Math.max(0, t), Math.max(0, length() - 1));
@@ -238,6 +280,24 @@ function player() {
     if (now && now.key === t.key && !box.hidden) return toggle();
     load(t); start();
   }));
+  waves.forEach(w => {
+    const tr = JSON.parse(w.dataset.track);
+    const ready = () => { if (!now || now.key !== tr.key || box.hidden) load(tr); };
+    const where = e => { const r = w.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+    const preview = e => draw(w, where(e) * tr.duration, tr.duration);
+    const stop = () => { scrubbing = false; if (now) paint(); else draw(w, 0, tr.duration); };
+    w.addEventListener('pointerdown', e => { if (e.button) return; scrubbing = true; w.setPointerCapture(e.pointerId); if (e.pointerType === 'mouse') preview(e); });
+    w.addEventListener('pointermove', e => { if (scrubbing) preview(e); });
+    w.addEventListener('pointerup', e => { if (!scrubbing) return; scrubbing = false; const t = where(e) * tr.duration; ready(); seek(t); start(); });
+    w.addEventListener('pointercancel', stop);
+    w.addEventListener('keydown', e => {
+      const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30, Home: -1e9, End: 1e9 }[e.key];
+      if (step === undefined && e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault(); ready();
+      if (step === undefined) toggle(); else seek(at() + step);
+    });
+    draw(w, Number(store.get('audio:' + tr.key)) || 0, tr.duration);
+  });
   const rate = store.get('audio:speed');
   if (rate && [...speed.options].some(o => o.value === rate)) speed.value = rate;
   speed.addEventListener('change', () => { audio.defaultPlaybackRate = audio.playbackRate = Number(speed.value); store.set('audio:speed', speed.value); });

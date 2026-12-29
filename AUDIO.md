@@ -29,7 +29,8 @@ In the site folder:
 
     node audio.mjs attach human-intelligence-vacuum en human-intelligence-vacuum.en.mp3 human-intelligence-vacuum.en.json
 
-No deploy is needed. The play button, the player and `https://chenjie.bio/podcast/<en|zh>.xml` appear at once.
+The waveform on /blog is measured from the file as it is attached (`node audio.mjs wave <post-id> <en|zh>`
+measures it again). No deploy is needed. The play button, the player and `https://chenjie.bio/podcast/<en|zh>.xml` appear at once.
 Running it again replaces the audio; `node audio.mjs detach <post-id> <en|zh>` removes it.
 
 ## Where the audio lives

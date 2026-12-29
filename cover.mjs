@@ -3,7 +3,7 @@
    Writes gallery/covers/<post-id>.jpg (1600x1600, also used by the podcast feed) and -600 and -240 copies.
    --zoom crops in (1 is the largest square that fits). --focus is the point of the picture, in percent from
    the left and the top, to put in the middle of the square (kept inside the picture).
-   The 3:2 picture on /blog is <post-id>-wide.jpg (and -wide-900), cropped the same way with --wide-zoom and --wide-focus. The alt texts go to
+   The 3:2 picture on /blog is <post-id>-wide.jpg (with -wide-900, and -wide-2600 when the source is large enough), cropped the same way with --wide-zoom and --wide-focus. The alt texts go to
    <post-id>.json; without them the post's title is used. */
 import sharp from 'sharp';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -34,9 +34,9 @@ const wz = Number(opt['wide-zoom'] || 1), [wx, wy] = String(opt['wide-focus'] ||
 const ww = Math.round(Math.min(info.width, info.height * 1.5) / wz), wh = Math.round(ww / 1.5);
 const at = (percent, full, part) => Math.round(Math.min(Math.max(0, full * percent / 100 - part / 2), full - part));
 const wide = await sharp(data).extract({ left: at(wx, info.width, ww), top: at(wy, info.height, wh), width: ww, height: wh }).toBuffer();
-for (const [name, width] of [['-wide', 1800], ['-wide-900', 900]]) {
+for (const [name, width] of [['-wide', 1800], ['-wide-900', 900], ...(ww >= 2400 ? [['-wide-2600', 2600]] : [])]) {
   const file = join(out, id + name + '.jpg');
-  await sharp(wide).resize(width, width / 1.5).jpeg({ quality: 85, mozjpeg: true }).toFile(file);
+  await sharp(wide).resize(width, Math.round(width / 1.5)).jpeg({ quality: 85, mozjpeg: true }).toFile(file);
   console.log(file);
 }
 if (opt['alt-en'] || opt['alt-zh']) writeFileSync(join(out, id + '.json'), JSON.stringify({ en: opt['alt-en'], zh: opt['alt-zh'] }) + '\n');

@@ -2,20 +2,33 @@
    for a post that is already published.
      node audio.mjs attach <post-id> <en|zh> <audio.mp3> <meta.json>
      node audio.mjs detach <post-id> <en|zh>
+     node audio.mjs wave <post-id> <en|zh>     measures the waveform again from the attached file
      node audio.mjs list
    Run from the site folder. Without BLOB_READ_WRITE_TOKEN in the environment it pulls the production variables
    into a temporary folder and deletes them straight away. */
 import { put, get, del } from '@vercel/blob';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const usage = 'Usage: node audio.mjs attach <post-id> <en|zh> <audio.mp3> <meta.json> | detach <post-id> <en|zh> | list';
+const usage = 'Usage: node audio.mjs attach <post-id> <en|zh> <audio.mp3> <meta.json> | detach <post-id> <en|zh> | wave <post-id> <en|zh> | list';
 const fail = why => { console.error(why); process.exit(1); };
 const [action, id, lang, file, metaFile] = process.argv.slice(2);
-if (!['attach', 'detach', 'list'].includes(action)) fail(usage);
+if (!['attach', 'detach', 'wave', 'list'].includes(action)) fail(usage);
+/* the loudness of the recording in 84 equal stretches, as bar heights from 12 to 100 (percent) */
+function peaks(path, bars = 84) {
+  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', path, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { maxBuffer: 1 << 29 });
+  const n = Math.floor(pcm.length / 2), loud = Array.from({ length: bars }, (_, b) => {
+    const a = Math.floor(b * n / bars), z = Math.floor((b + 1) * n / bars);
+    let sum = 0;
+    for (let i = a; i < z; i++) sum += pcm.readInt16LE(i * 2) ** 2;
+    return Math.sqrt(sum / Math.max(1, z - a));
+  });
+  const sorted = [...loud].sort((x, y) => x - y), low = sorted[Math.floor(bars * .02)], high = sorted[Math.ceil(bars * .98) - 1];
+  return loud.map(v => Math.round(12 + 88 * Math.min(1, Math.max(0, (v - low) / (high - low || 1)))));
+}
 if (action !== 'list' && !(/^[a-z0-9-]{1,40}$/.test(id || '') && /^(en|zh)$/.test(lang || ''))) fail(usage);
 if (action === 'attach' && !(file && metaFile)) fail(usage);
 
@@ -34,7 +47,14 @@ const index = JSON.parse(await read('audio/index.json') || '{}');
 if (action === 'list') { console.log(JSON.stringify(index, null, 2)); process.exit(0); }
 const key = `${id}-${lang}`, old = index[key];
 
-if (action === 'detach') {
+if (action === 'wave') {
+  if (!old) fail(`${key} has no audio`);
+  const r = await get(old.file, { access: 'private', useCache: false }), dir = mkdtempSync(join(tmpdir(), 'wave-'));
+  try {
+    writeFileSync(join(dir, 'a.mp3'), Buffer.from(await new Response(r.stream).arrayBuffer()));
+    old.peaks = peaks(join(dir, 'a.mp3'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+} else if (action === 'detach') {
   if (!old) fail(`${key} has no audio`);
   delete index[key];
 } else {
@@ -63,8 +83,9 @@ if (action === 'detach') {
   });
   const path = `audio/${key}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.mp3`;
   await put(path, data, { access: 'private', allowOverwrite: true, contentType: 'audio/mpeg', multipart: data.length > 8e6 });
-  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, ...(meta.aiVoice === false && { aiVoice: false }), added: new Date().toISOString() };
+  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, peaks: peaks(file), ...(meta.aiVoice === false && { aiVoice: false }), added: new Date().toISOString() };
 }
 await put('audio/index.json', JSON.stringify(index), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
 if (old && old.file !== index[key]?.file) await del(old.file);
+if (action === 'wave') { console.log(`Waveform of ${key}: ${old.peaks.join(' ')}`); process.exit(0); }
 console.log(action === 'detach' ? `Removed the audio of ${key}` : `Attached to ${key}: ${index[key].duration} s, ${index[key].chapters.length} chapters. https://chenjie.bio/blog/${id}?lang=${lang}`);
