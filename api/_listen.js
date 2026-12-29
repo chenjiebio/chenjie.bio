@@ -64,8 +64,8 @@ function waveform(p) {
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 /* a square on phones, 3:2 elsewhere; the first two are wanted at once, the rest when they come near */
 const picture = (p, i) => `<a class="bl-pic" href="${p.href}" tabindex="-1"${p.cover.full ? ` title="${esc(p.cover.full)}"` : ''}><picture><source media="(max-width:700px)" srcset="${p.cover.small} 1x, ${p.cover.mid} 2x"><img src="${p.cover.wideSmall}" width="900" height="600"${i > 1 ? ' loading="lazy"' : ''} decoding="async" alt="${esc(p.cover.alt)}"></picture></a>`;
-const longest = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(Math.floor(s % 60)).padStart(2, '0'), t = h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; return `${t} / ${t}`; };
-const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span class="ln-time" data-room="${longest(p.audio.duration)}"><span>${TEXT[p.lang].min(minutes(p.audio.duration))}</span></span><button type="button" class="ln-speed" hidden>1×</button><p class="ln-said" role="status"></p></div>`;
+const clockRoom = s => (s < 3600 ? '00:00' : '0:00:00').slice(s < 600 ? 1 : 0);
+const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span class="ln-time" data-room="${clockRoom(p.audio.duration)}" data-min="${TEXT[p.lang].min(minutes(p.audio.duration))}"><span>${TEXT[p.lang].min(minutes(p.audio.duration))}</span></span><p class="ln-said" role="status"></p></div>`;
 /* "Title, year. Maker": the maker moves to the next line as one piece when the line is narrow. After the year if
    there is one (a maker may have initials), else after the last full stop; anything else wraps as usual */
 const kept = credit => credit.replace(/^(.*?\d{4}\)?\.|.*\.)\s+([^.]*(?:\b[A-Z]\.[^.]*)*)$/, '$1 <span class="bl-maker">$2</span>');
@@ -134,16 +134,15 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl-line{grid-column:-2/-1;align-self:end;display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0;padding-top:12px}
 .bl-listen{display:flex;flex:1;flex-wrap:wrap;align-items:center;column-gap:24px;min-width:0}
 .bl .wave-box{flex:1;min-width:0;margin:0}.bl-listen{position:relative}
-.bl .ln-time{font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}.bl .ln-time{display:inline-grid;font-variant-numeric:tabular-nums}.bl .ln-time>span,.bl .ln-time::after{grid-area:1/1}.bl .ln-time::after{content:attr(data-room);visibility:hidden}
-/* the speed sits under the time, so the waveform keeps its width when it appears */
-.bl .ln-speed{position:absolute;right:0;top:calc(50% + 8px);margin:0;width:auto;min-width:44px;height:28px;min-height:0;padding:0 8px}.bl .ln-speed::before{content:"";position:absolute;inset:-8px 0}.bl .ln-said{flex-basis:100%}
+.bl .ln-time{font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}.bl .ln-time{display:inline-grid;font-variant-numeric:tabular-nums}.bl .ln-time>span,.bl .ln-time::before,.bl .ln-time::after{grid-area:1/1}.bl .ln-time::before{content:attr(data-min);visibility:hidden}.bl .ln-time::after{content:attr(data-room);visibility:hidden}
+.bl .ln-said{flex-basis:100%}
 .bl-line .sharemenu summary{justify-content:center;width:44px;margin-right:-13px}.bl-line .sharemenu summary span{display:none}
 .bl .bl-more{margin:28px 0 0;font:400 14px/1 Inter,sans-serif}.bl-more a{display:inline-flex;align-items:center;min-height:44px;color:var(--berry);text-decoration:none}@media(hover:hover){.bl-more a:hover{color:var(--orange)}}
 @media(max-width:700px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
 .bl-shot{grid-row:1}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
 .bl-shot .play{left:8px;bottom:8px;width:36px;height:36px}.bl-shot .play::before{content:"";position:absolute;inset:-4px;border-radius:50%}.bl-shot .play svg{width:16px;height:16px}
 .bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
-.bl-line{grid-column:1/-1;gap:12px;padding-top:6px}.bl-listen{column-gap:12px}
+.bl-line{grid-column:1/-1;gap:12px;padding-top:16px}.bl-listen{column-gap:12px}
 }
 /* inside WeChat a page cannot open the share sheet: a row has no Share icon there, and no empty line for it */
 .wx .bl-line .sharemenu,.wx .bl-line:not(:has(.bl-listen,.play)){display:none}
@@ -162,15 +161,13 @@ export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script
 const WAVE_CSS = `.wave-box{position:relative;margin:8px 0}
 /* 44 px to touch; the bars are 32 px tall on phones, 36 on wide phones and tablets, 44 on computers */
 .wave{display:flex;align-items:center;height:44px;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;border-radius:4px}
-.wave canvas{display:block;width:100%;height:32px;pointer-events:none}
+.wave canvas{display:block;position:static;width:100%;height:32px;pointer-events:none}
 @media(min-width:501px){.wave canvas{height:36px}}@media(min-width:1151px){.wave canvas{height:44px}}
-[data-listen]:has(.wave.dragging) .ln-time,[data-listen]:has(.wave.dragging) .ln-speed{visibility:hidden}
+[data-listen]:has(.wave.dragging) .ln-time{visibility:hidden}
 .wave.dragging{cursor:grabbing}.wave:focus-visible{outline:2px solid var(--berry);outline-offset:4px}
 .wave-tip{position:absolute;left:0;bottom:calc(100% + 4px);z-index:3;display:flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 9px;border-radius:999px;background:var(--ink);color:var(--cream);font:400 12px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;transform:translateX(-50%);opacity:0;transition:opacity .15s}
 .wave-tip.show{opacity:1}.wave-tip.far{bottom:calc(100% + 18px)}.wave-tip svg{width:12px;height:12px;fill:currentColor}
 .ln-time{font-variant-numeric:tabular-nums}
-.ln-speed{min-width:44px;height:44px;margin:-14px -10px -14px 0;padding:0;border:0;background:none;color:var(--mute);font:400 12px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;cursor:pointer}.ln-speed[hidden]{display:none}
-@media(hover:hover){.ln-speed:hover{color:var(--berry)}}.ln-speed:focus-visible{outline:2px solid var(--berry);border-radius:999px}
 .ln-said{margin:0;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--berry)}.ln-said:empty{display:none}
 /* with Reduce Motion the bars still follow the voice (the listener starts it, one click stops it); nothing else moves */
 @media(prefers-reduced-motion:reduce){.wave-tip,.bl-shot .play,.bl .bl-title a,.bl .bl-sub a{transition:none}}`;
@@ -184,7 +181,8 @@ function listener() {
   const audio = document.createElement('audio');
   audio.id = 'ln-audio'; audio.preload = 'none'; document.body.append(audio);
   const RATES = [1, 1.25, 1.5, 1.75, 2];
-  let rate = RATES.includes(Number(store.get('audio:speed'))) ? Number(store.get('audio:speed')) : 1;
+  const chosen = () => RATES.includes(Number(store.get('audio:speed'))) ? Number(store.get('audio:speed')) : 1;
+  let rate = chosen();
   let now = null, resume = 0, saved = 0, drag = null, dragged = false, started = false;
   const tracks = new WeakMap(), loud = {};
   const data = el => tracks.get(el) || tracks.set(el, JSON.parse(el.dataset.track)).get(el);
@@ -233,9 +231,8 @@ function listener() {
       w.setAttribute('aria-valuemax', Math.floor(all)); w.setAttribute('aria-valuenow', Math.floor(t));
       w.setAttribute('aria-valuetext', `${clock(t)} / ${total}`);
       const block = w.closest('[data-listen]'); if (!block) return;
-      const time = block.querySelector('.ln-time'), speed = block.querySelector('.ln-speed');
-      if (time) { const out = time.firstElementChild || time; time.dataset.length ??= out.textContent; const text = t > 0 || (mine(tr) && playing()) ? `${clock(t)} / ${total}` : time.dataset.length; if (out.textContent !== text) out.textContent = text; }
-      if (speed) { speed.hidden = !(started && mine(tr)); speed.textContent = rate + '×'; speed.setAttribute('aria-label', `${SAY[tr.zh ? 'zh' : 'en'].speed}: ${rate}×`); }
+      const time = block.querySelector('.ln-time');
+      if (time) { const out = time.firstElementChild || time; time.dataset.length ??= out.textContent; const text = t > 0 || (mine(tr) && playing()) ? clock(t) : time.dataset.length; if (out.textContent !== text) out.textContent = text; }
     });
     document.dispatchEvent(new CustomEvent('listen', { detail: now && { key: now.key, zh: now.zh, t: at(), all: length(), playing: playing(), started } }));
   }
@@ -272,7 +269,7 @@ function listener() {
     if (t) save(); else store.set('audio:' + now.key, null);
     paint(); position(); wake();
   }
-  const start = () => audio.play().catch(e => { if (e.name !== 'AbortError') say(SAY[now.zh ? 'zh' : 'en'].fail); });
+  const start = () => (audio.defaultPlaybackRate = audio.playbackRate = rate = chosen(), audio.play()).catch(e => { if (e.name !== 'AbortError') say(SAY[now.zh ? 'zh' : 'en'].fail); });
   const toggle = tr => { load(tr); audio.paused ? start() : audio.pause(); };
   window.listen = {
     toggle, rate: () => rate, playing: tr => playing() && mine(tr), at: tr => mine(tr) ? at() : stored(tr), length: tr => mine(tr) ? length() : tr.duration,
@@ -377,7 +374,7 @@ function listener() {
     if (e.pointerType === 'mouse') tip(w, e.clientX, ICON[audio.paused ? 'play' : 'pause'], false);
   });
   document.addEventListener('click', e => {
-    const s = e.target.closest?.('.ln-speed,[data-speed]'); if (!s) return;
+    const s = e.target.closest?.('[data-speed]'); if (!s) return;
     rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; store.set('audio:speed', String(rate));
     audio.defaultPlaybackRate = audio.playbackRate = rate; paint(); position();
   });
