@@ -70,7 +70,7 @@ ${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}
 <p class="bl-x"><a href="${p.href}" tabindex="-1">${esc(p.excerpt)}</a></p>`;
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 const feature = (p, box, language) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
-${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:960px) 100vw, max(62vw, calc(150vh - 320px))')}${playButton(p)}</div>` : ''}
+${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:960px) 100vw, max(62vw, calc(150vh - 190px))')}${playButton(p)}</div>` : ''}
 <div class="bl-words">${titles(p, 'h3')}
 <div class="bl-foot">${p.audio ? `${p.cover ? '' : playButton(p)}${listenBlock(p)}` : ''}
 <div class="bl-line"><span class="bl-tools">${language}${shareMenu(p, box)}</span></div></div></div></article>`;
@@ -119,8 +119,8 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .post:lang(zh) .arthead .dek{font-weight:400;line-height:1.85;text-wrap:balance}
 @media(max-width:600px){.actions{gap:28px}.post .arthead{margin-bottom:36px}}
 /* /blog: the newest post fills the window, picture and text starting and ending on the same lines */
-.allpubs:has(.bl){padding-top:36px}.allpubs:has(.bl)>h2{margin:0 0 32px;font-size:clamp(38px,4vw,60px);line-height:1}
-.bl{--h:max(420px,min(calc(100svh - 215px),47vw))}.bl article{margin:0}.bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.allpubs:has(.bl){padding-top:clamp(24px,2.6vw,40px)}
+.bl{--h:max(420px,min(calc(100svh - 58px - clamp(24px,2.6vw,40px) - 34px),56vw))}.bl article{margin:0}.bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .bl-feature{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(0,1fr);grid-template-rows:minmax(var(--h),auto);column-gap:clamp(36px,4vw,76px)}.bl-feature.nopic{grid-template-columns:minmax(0,640px);grid-template-rows:auto}
 .bl-shot{position:relative}.bl-pic{display:block;border-radius:4px;overflow:hidden;background:#000}.bl-pic img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;object-position:55% 60%}
 .bl-feature .bl-pic{position:absolute;inset:0}.bl-feature .bl-pic img{height:100%;aspect-ratio:auto}

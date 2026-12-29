@@ -256,7 +256,7 @@ function page(title, body, cls = 'post', sub = true, lang) {
   const head = home.slice(0, home.indexOf('</head>')).replace(/<meta (name="description"|property="og:)[^>]*>\n|<script type="application\/ld\+json">.*?<\/script>\n/g, '').replace(/<title>.*?<\/title>/, () => `<title>${esc(title)} · Chenjie Shen</title>`);
   const nav = /<nav>[\s\S]*?<\/nav>/.exec(home)[0].replaceAll('href="#"', 'href="/"').replaceAll('href="#', 'href="/#')
     .replace(' style="display:none"', process.env.ANTHROPIC_API_KEY ? '' : ' style="display:none"');
-  const html = `${head}<style>.post .rows img{display:block;max-width:min(100%,460px);margin-top:10px}.post .rows p{margin:0 0 8px}.post p.small{font-size:.86em;color:var(--mute)}.post p.large{font-size:1.3em;line-height:1.6}.post figure{margin:28px 0}.post figure img{margin:0 auto}.post figcaption{text-align:center;color:var(--mute);font-size:.9rem;margin-top:8px}.post figcaption:empty{display:none}.post iframe{width:100%;aspect-ratio:16/9;border:0}.post .cover{width:100%;margin:8px 0 24px}.tags a{margin-right:12px;color:var(--berry)}</style></head>\n<body>\n${nav}\n<main class="${cls}">\n${body}\n${sub ? SUBSCRIBE : ''}\n</main>\n</body>\n</html>`;
+  const html = `${head}<style>.post .rows img{display:block;max-width:min(100%,460px);margin-top:10px}.post .rows p{margin:0 0 8px}.post p.small{font-size:.86em;color:var(--mute)}.post p.large{font-size:1.3em;line-height:1.6}.post figure{margin:28px 0}.post figure img{margin:0 auto}.post figcaption{text-align:center;color:var(--mute);font-size:.9rem;margin-top:8px}.post figcaption:empty{display:none}.post iframe{width:100%;aspect-ratio:16/9;border:0}.post .cover{width:100%;margin:8px 0 24px}.tags a{margin-right:12px;color:var(--berry)}nav .links a[aria-current=page]{background:var(--berry);color:var(--cream)}</style></head>\n<body>\n${nav}\n<main class="${cls}">\n${body}\n${sub ? SUBSCRIBE : ''}\n</main>\n</body>\n</html>`;
   if (!lang) return html;
   /* the bar and the subscribe box stay in English and say so */
   return html.replace('<html lang="en">', () => `<html lang="${lang.code}">`)
@@ -264,6 +264,9 @@ function page(title, body, cls = 'post', sub = true, lang) {
     .replace('<nav', '<nav lang="en"')
     .replace('<form class="subscribe"', '<form lang="en" class="subscribe"');
 }
+
+/* marks the page's own link in the navigation */
+const current = (html, path) => html.replace(`<a href="${path}">`, () => `<a href="${path}" aria-current="page">`);
 
 async function blog(req, res) {
   const tag = String(req.query.tag || '');
@@ -284,7 +287,9 @@ async function blog(req, res) {
   const shown = tag ? all : all.filter(e => (e.kind === 'post') !== notes);
   const items = timeline(shown, notes && !tag);
   const title = tag ? '#' + tag : notes ? 'Updates' : 'Blog';
-  let body = `<h2>${esc(title)}</h2>${tag ? '<p><a href="/blog">← Blog</a></p>' : ''}`;
+  /* on /blog itself the navigation says where you are, so the heading is only for screen readers and search */
+  const home = !tag && !notes;
+  let body = home ? '<h1 class="sr">Blog</h1>' : `<h2>${esc(title)}</h2>${tag ? '<p><a href="/blog">← Blog</a></p>' : ''}`;
   if (!tag && !notes && items.length) {
     /* the list follows the visitor's choice of language, made with the Language button */
     const chosen = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
@@ -296,7 +301,8 @@ async function blog(req, res) {
       + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.listenAssets() : ''}`;
   } else body += years(items, true);
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';
-  res.send(page(title, body, 'allpubs', !notes));
+  const html = page(title, body, 'allpubs', !notes);
+  res.send(home ? current(html, '/blog') : html);
 }
 
 async function feed(req, res) {
