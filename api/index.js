@@ -105,7 +105,7 @@ const LANGS = {
 };
 /* the way from an article back to the list; spoken without the arrow */
 const backLink = L => `<a href="/blog" aria-label="${L.back.slice(2)}">${L.back}</a>`;
-const LANG_CSS = `.post h1,.post h2{text-wrap:balance}.post p{text-wrap:pretty}.post .ph{display:inline-block}
+const LANG_CSS = `.post h1{text-wrap:balance}.post h2{text-wrap:pretty}.post p{text-wrap:pretty}.post .ph{display:inline-block}
 main.post:lang(zh){font-family:Inter,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC",sans-serif;font-weight:400;font-size:clamp(1.0625rem,.98rem + .35vw,1.125rem);line-height:1.9;line-break:strict;text-spacing-trim:trim-start;text-autospace:normal}
 .post:lang(zh) h2{font-family:Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC",SimSun,serif;letter-spacing:0;line-break:strict}
 .post:lang(zh) h2{font-size:clamp(1.45rem,1.2rem + 1.1vw,1.75rem);font-weight:600;line-height:1.5;margin:2.6em 0 .8em}
@@ -379,7 +379,8 @@ async function blog(req, res) {
 }
 
 async function feed(req, res) {
-  const items = timeline(await published(), true).slice(0, Math.min(8, Math.max(3, Number(req.query.n) || 6)));
+  /* articles live on /blog; the home page's Updates are notes, talks and honors only */
+  const items = timeline((await published()).filter(e => e.kind !== 'post'), true).slice(0, Math.min(8, Math.max(3, Number(req.query.n) || 6)));
   res.setHeader('Cache-Control', 'no-store');
   res.json({ ask: !!process.env.ANTHROPIC_API_KEY && !STORE_DOWN, html: items.length ? years(items, false) + '<a class="all" href="/updates">All updates →</a>' : '' });
 }

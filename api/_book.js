@@ -70,9 +70,9 @@ html.bk.bk-wide .post:lang(en)>p:not(.tags,.credit,.small,.large,.backtop){text-
 html.bk .post:lang(zh)>p.bk-rag{text-align:left}
 /* headings: a line and a half above and half a line below, two whole lines in all; at the top of a page nothing above
    and a whole line below */
-html.bk .post h2,html.bk .post:lang(zh) h2{margin:calc(var(--bk-line) * 1.5) 0 calc(var(--bk-line) * .5);font-size:1.5rem;line-height:var(--bk-line);break-after:avoid;break-inside:avoid;text-wrap:balance}
+html.bk .post h2,html.bk .post:lang(zh) h2{margin:calc(var(--bk-line) * 1.5) 0 calc(var(--bk-line) * .5);font-size:1.5rem;line-height:var(--bk-line);break-after:avoid;break-inside:avoid;text-wrap:pretty}
 html.bk .post:lang(zh) h2{font-size:1.35rem}
-html.bk .post h3{margin:calc(var(--bk-line) * 1.5) 0 calc(var(--bk-line) * .5);line-height:var(--bk-line);break-after:avoid;break-inside:avoid;text-wrap:balance}
+html.bk .post h3{margin:calc(var(--bk-line) * 1.5) 0 calc(var(--bk-line) * .5);line-height:var(--bk-line);break-after:avoid;break-inside:avoid;text-wrap:pretty}
 html.bk .post h2.bk-break,html.bk .post:lang(zh) h2.bk-break,html.bk .post h3.bk-break{margin-bottom:var(--bk-line)}
 html.bk .post .bk-break{break-before:column;-webkit-column-break-before:always;margin-top:0!important}
 html.bk .post figure{margin:var(--bk-line) 0 0;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
@@ -563,7 +563,9 @@ function book() {
     const align = () => {
       const width = picture ? Math.max(need(), picture.getBoundingClientRect().width) + 'px' : '';
       for (const e of blocks.slice(from)) if (e.matches('.share, .credit, p.small')) e.style.width = width;
-      const caption = last.querySelector?.('figcaption'); if (picture && caption) caption.style.marginLeft = caption.style.marginRight = '0';
+      /* the caption follows the picture's width as it is now, also after a height that was tried and given up */
+      const caption = last.querySelector?.('figcaption');
+      if (picture && caption) { caption.style.marginLeft = caption.style.marginRight = '0'; caption.style.width = Math.max(Math.min(240, last.clientWidth), picture.getBoundingClientRect().width) + 'px'; }
       trim();
     };
     /* try the picture at ever smaller heights, but not narrower than what has to fit beside it */
@@ -573,7 +575,6 @@ function book() {
       const ratio = picture.naturalWidth / picture.naturalHeight || 1.6;
       for (let height = picture.getBoundingClientRect().height - 16; height * ratio >= narrowest; height -= 16) {
         picture.style.maxHeight = height + 'px';
-        const caption = last.querySelector('figcaption'); if (caption) caption.style.width = Math.min(last.clientWidth, Math.max(240, height * ratio)) + 'px';
         align();
         if (under()) return true;
       }
