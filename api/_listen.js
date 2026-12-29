@@ -13,13 +13,13 @@ const other = lang => lang === 'en' ? 'zh' : 'en';
 export function cover(id, lang, title = '') {
   const path = join(process.cwd(), 'gallery', 'covers', id);
   if (!existsSync(path + '.jpg')) return '';
-  let alt = title;
-  try { alt = JSON.parse(readFileSync(path + '.json', 'utf8'))[lang] || title; } catch {}
+  let alt = title, credit = '';
+  try { const said = JSON.parse(readFileSync(path + '.json', 'utf8')); alt = said[lang] || title; credit = lang === 'en' && said.credit || ''; } catch {}
   const at = size => `/gallery/covers/${id}${size}.jpg`;
   /* the 3:2 picture for /blog; a cover made without one shows its square, cropped by the page */
   const wide = existsSync(path + '-wide.jpg');
   return { small: at('-240'), mid: at('-600'), big: at(''), wide: at(wide ? '-wide' : ''), wideSmall: at(wide ? '-wide-900' : '-600'),
-    wideFull: existsSync(path + '-wide-2600.jpg') ? at('-wide-2600') : '', alt };
+    wideFull: existsSync(path + '-wide-2600.jpg') ? at('-wide-2600') : '', alt, credit };
 }
 export async function audioIndex(read) {
   try { return JSON.parse(await read('audio/index.json') || '{}'); }
@@ -55,31 +55,24 @@ export const shareMenu = (p, box) => menu('sharemenu', `${TEXT[p.lang].share}: $
 export const langMenu = (lang, links) => menu('langmenu end', TEXT[lang].language, TEXT[lang].language, GLOBE,
   `<ul>${links.map(l => `<li><a href="${esc(l.href)}" lang="${l.code}" hreflang="${l.code}"${l.current ? ' aria-current="page"' : ''}><span>${l.name}</span>${l.current ? TICK : ''}</a></li>`).join('')}</ul>`);
 /* /blog. p = { id, lang, href, year, date, main, rest, excerpt, cover, audio }; box(p) = the share links */
-const listenWords = p => `${TEXT[p.lang].listen}${p.lang === 'zh' ? '，' : ', '}${TEXT[p.lang].min(minutes(p.audio.duration))}`;
-const picture = (p, sizes) => `<a class="bl-pic" href="${p.href}" tabindex="-1"><img src="${p.cover.wide}" srcset="${p.cover.wideSmall} 900w, ${p.cover.wide} 1800w${p.cover.wideFull ? `, ${p.cover.wideFull} 2600w` : ''}" sizes="${sizes}" width="1800" height="1200" alt="${esc(p.cover.alt)}"></a>`;
 /* the loudness of the recording as bars (measured by audio.mjs when it was attached); it is the player */
 function waveform(p) {
   const T = TEXT[p.lang], peaks = p.audio.peaks?.length ? p.audio.peaks : Array(84).fill(30);
   return `<div class="wave-box"><div class="wave" role="slider" tabindex="0" aria-label="${T.seek}: ${esc(p.title)}" aria-valuemin="0" aria-valuemax="${p.audio.duration}" aria-valuenow="0" data-track="${esc(JSON.stringify(track(p)))}">${peaks.map(v => `<i style="height:${Math.round(Number(v) * 68) / 100}%"></i>`).join('')}</div><span class="wave-tip" aria-hidden="true"></span></div>`;
 }
-const listenBlock = p => `<div class="bl-listen" data-listen><p class="bl-lh"><b>${TEXT[p.lang].listen}</b><button type="button" class="ln-speed" hidden>1×</button><span class="ln-time">${TEXT[p.lang].min(minutes(p.audio.duration))}</span></p>${waveform(p)}<p class="ln-said" role="status"></p></div>`;
-const titles = (p, tag) => `<p class="bl-date">${p.date}</p>
-<${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}</a></${tag}>
-${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}`;
+/* one row per post, newest first: cover, then date and title, and on the bottom line the recording and Share */
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
-const feature = (p, box) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
-${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:960px) 100vw, max(62vw, calc(150vh - 190px))')}${playButton(p)}</div>` : ''}
-<div class="bl-words">${titles(p, 'h3')}
-<div class="bl-foot">${p.audio ? `${p.cover ? '' : playButton(p)}${listenBlock(p)}` : ''}
-<div class="bl-line"><span class="bl-tools">${shareMenu(p, box)}</span></div></div></div></article>`;
-const row = (p, box) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
-${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:600px) 112px, 220px')}${playButton(p)}</div>` : ''}
-<div class="bl-words">${titles(p, 'h4')}
-<div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? `<span class="bl-len" aria-hidden="true">${listenWords(p)}</span>` : ''}<span class="bl-tools">${shareMenu(p, box)}</span></div></div></article>`;
-/* the newest post large, the others below it in small rows under their year */
-export function blogList([first, ...rest], box) {
-  const years = [...new Set(rest.map(p => p.year))];
-  return `<div class="bl">${feature(first, box(first))}${years.map(y => `<section class="bl-older"><p class="bl-year">${y}</p>${rest.filter(p => p.year === y).map(p => row(p, box(p))).join('')}</section>`).join('')}</div>`;
+/* a square on phones, 3:2 elsewhere; the first two are wanted at once, the rest when they come near */
+const picture = (p, i) => `<a class="bl-pic" href="${p.href}" tabindex="-1"${p.cover.full ? ` title="${esc(p.cover.full)}"` : ''}><picture><source media="(max-width:700px)" srcset="${p.cover.small} 1x, ${p.cover.mid} 2x"><img src="${p.cover.wideSmall}" width="900" height="600"${i > 1 ? ' loading="lazy"' : ''} decoding="async" alt="${esc(p.cover.alt)}"></picture></a>`;
+const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span class="ln-time">${TEXT[p.lang].min(minutes(p.audio.duration))}</span><button type="button" class="ln-speed" hidden>1×</button><p class="ln-said" role="status"></p></div>`;
+const row = (p, box, i) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
+${p.cover ? `<div class="bl-shot"><div class="bl-frame">${picture(p, i)}${playButton(p)}</div>${p.cover.credit ? `<p class="bl-credit" title="${esc(p.cover.full)}">${p.cover.credit}</p>` : ''}</div>` : ''}
+<div class="bl-words"><p class="bl-date">${p.date}</p>
+<h2 class="bl-title"><a href="${p.href}">${esc(p.main)}</a></h2>
+${p.rest ? `<p class="bl-sub"><a href="${p.href}" tabindex="-1">${esc(p.rest)}</a></p>` : ''}</div>
+<div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? recording(p) : ''}${shareMenu(p, box)}</div></article>`;
+export function blogList(posts, box, older = '') {
+  return `<div class="bl">${posts.map((p, i) => row(p, box(p), i)).join('')}${older ? `<p class="bl-more"><a href="${older}">Older</a></p>` : ''}</div>`;
 }
 
 /* an article's player, if it has audio (mini() puts it in its place); sharing is at the end of the article */
@@ -113,40 +106,33 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .post:lang(zh) .arthead h1 .rest{font:400 .66em/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;margin-top:10px}
 .post:lang(zh) .arthead .dek{font-weight:400;line-height:1.85;text-wrap:balance}
 @media(max-width:600px){.actions{gap:28px}.post .arthead{margin-bottom:36px}}
-/* /blog: the newest post fills the window, picture and text starting and ending on the same lines */
-.allpubs:has(.bl){padding-top:clamp(24px,2.6vw,40px)}
-.bl{--h:max(420px,min(calc(100svh - 58px - clamp(24px,2.6vw,40px) - 34px),56vw))}.bl article{margin:0}.bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.bl-feature{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(0,1fr);grid-template-rows:minmax(var(--h),auto);column-gap:clamp(36px,4vw,76px)}.bl-feature.nopic{grid-template-columns:minmax(0,640px);grid-template-rows:auto}
-.bl-shot{position:relative}.bl-pic{display:block;border-radius:4px;overflow:hidden;background:#000}.bl-pic img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;object-position:55% 60%}
-.bl-feature .bl-pic{position:absolute;inset:0}.bl-feature .bl-pic img{height:100%;aspect-ratio:auto}
-.bl-feature .bl-words{display:flex;flex-direction:column;min-width:0}
-.bl-shot .play{position:absolute;left:clamp(20px,2.2vw,40px);bottom:clamp(20px,2.2vw,40px);width:clamp(72px,5.6vw,104px);height:auto;aspect-ratio:1;background:var(--cream);color:var(--berry);box-shadow:0 10px 40px rgba(0,0,0,.4);transition:transform .2s,background .2s}
-.bl-shot .play svg{width:52%;height:52%}.bl-shot .play .i-play{margin-left:7%}
-@media(hover:hover){.bl-shot .play:hover{background:#fff;transform:scale(1.05)}}
-.bl .bl-date{margin:0;font:400 12px/1 Inter,"PingFang SC",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--orange)}
-.bl .bl-title{margin:clamp(16px,min(1.5vw,2.6svh),30px) 0 0;font:300 clamp(34px,min(4.15vw,9.2svh),104px)/1.03 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.022em;color:var(--ink);text-wrap:balance}.bl .bl-title a{color:inherit;text-decoration:underline transparent 1px;text-underline-offset:.14em;transition:color .2s,text-decoration-color .2s}.bl .bl-title a:hover,.bl-feature:has(.bl-pic:hover) .bl-title a{color:var(--berry);text-decoration-color:currentColor}
-.bl .bl-sub{margin:clamp(10px,min(1vw,1.8svh),20px) 0 0;font:italic 300 clamp(20px,min(1.72vw,3.8svh),43px)/1.25 Newsreader,Georgia,serif;color:var(--ink);text-wrap:balance}
-
-.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-weight:400;font-size:clamp(32px,min(3.6vw,8svh),90px);line-height:1.22;letter-spacing:0;line-break:strict}.bl [lang=zh-CN] .bl-sub{font-style:normal;font-weight:400;font-size:clamp(18px,min(1.5vw,3.3svh),36px);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
-.bl-foot{margin-top:auto;padding-top:24px}
-.bl .bl-lh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-lh b{margin-right:auto;font:400 clamp(21px,1.35vw,32px)/1.2 Newsreader,Georgia,"Songti SC",serif;color:var(--ink)}
-.bl-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding-top:4px;border-top:1px solid var(--line)}
-.bl-tools{display:flex;gap:30px;margin-left:auto}.bl-feature .bl-tools{margin-left:0}.bl-len{font:400 14px/1.4 Inter,"PingFang SC",sans-serif;color:var(--ink)}
-.bl-feature .bl-line{margin-bottom:-14px}
-.bl-feature .bl-line .sharepanel{top:auto;bottom:calc(100% + 6px)}
-.bl .bl-older{margin:clamp(72px,8vw,120px) 0 0;padding:0;min-height:0;background:none;max-width:880px}.bl .bl-year{margin:0;padding-bottom:12px;border-bottom:1px solid var(--line);font:400 12px/1.4 Inter,sans-serif;letter-spacing:.14em;color:var(--orange)}
-.bl-row{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;border-bottom:1px solid var(--line)}.bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-row{padding:28px 0}
-.bl-row .bl-shot .play{left:8px;bottom:8px;width:44px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-.bl .bl-row .bl-title{margin-top:8px;font-size:1.6rem;line-height:1.2}.bl .bl-row .bl-sub{font-size:1.05rem;margin-top:4px}.bl-row .bl-line{margin-top:8px;padding-top:0;border:0}.bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}.bl-row .bl-tools{margin-left:0}.bl-row .bl-len+.bl-tools{margin-left:16px}
-/* no recording: the type is a little larger */
-@media(min-width:961px){
-.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-title{font-size:clamp(36px,min(4.4vw,10svh),112px)}.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-sub{font-size:clamp(20px,min(1.75vw,3.8svh),42px)}}
-/* phones and tablets: picture, then text, recording and actions */
-@media(max-width:960px),(orientation:portrait) and (max-width:1100px){.bl-feature{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;row-gap:28px}.bl-feature.nopic{max-width:640px}
-.bl-feature .bl-pic{position:static}.bl-feature .bl-pic img{height:auto;aspect-ratio:3/2}.bl-foot{margin-top:0;padding-top:28px}.bl-feature .bl-line{margin-bottom:0}.bl-feature .bl-line .sharepanel{top:calc(100% + 6px);bottom:auto}
-.bl .bl-title{font-size:clamp(34px,7vw,56px)}.bl .bl-sub{font-size:clamp(20px,3.4vw,28px)}
-.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-size:clamp(32px,7vw,52px)}.bl [lang=zh-CN] .bl-sub{font-size:clamp(18px,3vw,26px)}}
-@media(max-width:600px){.bl .bl-row{display:flow-root}.bl-row .bl-shot{float:left;width:112px;margin:4px 16px 8px 0}.bl-row .bl-line{clear:both;padding-top:6px}.bl .bl-row .bl-title{font-size:1.3rem}.bl .bl-row .bl-title,.bl .bl-row .bl-sub{text-wrap:wrap}.bl-shot .play{width:72px}}
+/* /blog: a compact list, the same for one post or fifty */
+.allpubs:has(.bl){padding-top:20px;padding-bottom:60px}
+.bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bl .bl-row{display:grid;grid-template-columns:clamp(240px,29vw,360px) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:clamp(24px,3vw,48px);margin:0;padding:32px 0;border-bottom:1px solid var(--line)}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
+.bl-shot{grid-row:1/3;align-self:start;min-width:0}.bl-frame{position:relative}.bl .bl-credit{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:7px 0 0;font:400 11.5px/1.45 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-pic{display:block;aspect-ratio:3/2;border-radius:4px;overflow:hidden;background:#000}.bl-pic picture{display:contents}.bl-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:55% 60%}
+.bl-shot .play{position:absolute;left:16px;bottom:16px;width:52px;height:52px;background:var(--cream);color:var(--berry);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.bl-shot .play svg{width:22px;height:22px}@media(hover:hover){.bl-shot .play:hover{background:#fff}}
+.bl-words{min-width:0;overflow-wrap:break-word}
+.bl .bl-date{margin:0;font:400 12px/1 Inter,"PingFang SC",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
+.bl .bl-title{margin:10px 0 6px;font:300 40px/1.12 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}
+.bl .bl-sub{margin:0;font:italic 300 22px/1.3 Newsreader,Georgia,serif;color:var(--ink);text-wrap:pretty}
+.bl .bl-title a,.bl .bl-sub a{color:inherit;text-decoration:none;transition:color .2s}
+.bl .bl-title a:hover,.bl .bl-row:has(.bl-pic:hover,.bl-sub a:hover) .bl-title a{color:var(--berry)}
+.bl [lang=zh-CN] .bl-title{font-weight:400;letter-spacing:0;line-height:1.3;line-break:strict}
+.bl-line{grid-column:-2/-1;align-self:end;display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0;padding-top:12px}
+.bl-listen{display:flex;flex:1;flex-wrap:wrap;align-items:center;column-gap:24px;min-width:0}
+.bl .wave-box{flex:1;min-width:0;margin:0}.bl .wave{box-sizing:border-box;height:44px;padding:4px 0;gap:1px;justify-content:space-between}.bl .wave i{flex:0 1 4px}
+.bl .ln-time{font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}.bl .ln-speed{margin:0 -12px}.bl .ln-said{flex-basis:100%}
+.bl-line .sharemenu summary{justify-content:center;width:44px;margin-right:-13px}.bl-line .sharemenu summary span{display:none}
+.bl .bl-more{margin:28px 0 0;font:400 14px/1 Inter,sans-serif}.bl-more a{display:inline-flex;align-items:center;min-height:44px;color:var(--berry);text-decoration:none}@media(hover:hover){.bl-more a:hover{color:var(--orange)}}
+@media(max-width:700px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
+.bl-shot{grid-row:1}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;font-size:11px;line-height:1.35}
+.bl-shot .play{left:8px;bottom:8px;width:36px;height:36px}.bl-shot .play::before{content:"";position:absolute;inset:-4px;border-radius:50%}.bl-shot .play svg{width:16px;height:16px}
+.bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
+.bl-line{grid-column:1/-1;gap:12px;padding-top:6px}.bl-listen{column-gap:12px}
+.bl .wave{padding:10px 0}.bl .wave i{flex-basis:3px}.bl .wave i:not(:nth-child(3n+2)){display:none}}
+.bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}
 `;
 
 /* close an open share menu with Escape or a click elsewhere */
@@ -170,7 +156,7 @@ const WAVE_CSS = `.wave-box{position:relative;margin:8px 0}
 @media(hover:hover){.ln-speed:hover{color:var(--berry)}}.ln-speed:focus-visible{outline:2px solid var(--berry);border-radius:999px}
 .ln-said{margin:0;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--berry)}.ln-said:empty{display:none}
 /* with Reduce Motion the bars still follow the voice (the listener starts it, one click stops it); nothing else moves */
-@media(prefers-reduced-motion:reduce){.wave i,.wave-tip,.bl-shot .play,.bl .bl-title a{transition:none}.bl-shot .play:hover{transform:none}}`;
+@media(prefers-reduced-motion:reduce){.wave i,.wave-tip,.bl-shot .play,.bl .bl-title a,.bl .bl-sub a{transition:none}}`;
 
 function listener() {
   if (window.listening) return;
@@ -268,9 +254,12 @@ function listener() {
     alive += (target - alive) * (1 - Math.exp(-dt * (target ? 9 : 6)));
     let moving = 0;
     waves().forEach(w => {
+      const own = mine(data(w));
+      if (!own && !w.busy) return;
+      let stir = 0;
       const bars = w.children, n = bars.length;
       w.calm ??= [...bars].map(b => parseFloat(b.style.height)); w.cur ??= [...w.calm];
-      const own = mine(data(w)), head = own ? clockNow / length() * n : 0;
+      const head = own ? clockNow / length() * n : 0;
       for (let i = 0; i < n; i++) {
         const calm = w.calm[i], d = Math.abs(i + .5 - head), odd = (Math.sin((i + 1) * 12.9898) * 43758.5453 % 1 + 1) % 1;
         const reach = own ? alive * (.7 + .3 * Math.exp(-((d / 12) ** 2))) : 0;
@@ -278,9 +267,10 @@ function listener() {
         const full = 4 + e * 112 * (.62 + .5 * calm / 68) * (.82 + .36 * ((odd * 7) % 1));
         const goal = Math.min(100, calm * (1 - reach) + reach * full);
         const h = w.cur[i] + (goal - w.cur[i]) * (1 - Math.exp(-dt / (goal > w.cur[i] ? .025 + .025 * odd : .09 + .05 * odd)));
-        moving = Math.max(moving, Math.abs(h - calm));
+        stir = Math.max(stir, Math.abs(h - calm));
         if (Math.abs(h - w.cur[i]) > .1) { w.cur[i] = h; bars[i].style.height = h.toFixed(1) + '%'; }
       }
+      w.busy = own || stir > .6; moving = Math.max(moving, stir);
     });
     if (running) paintBars();
     if (playing() || alive > .01 || moving > .6) raf = requestAnimationFrame(frame);
@@ -358,7 +348,9 @@ function listener() {
 
   audio.addEventListener('loadedmetadata', () => { if (resume) { audio.currentTime = resume; resume = 0; } paint(); position(); });
   audio.addEventListener('timeupdate', () => { if (!now) return; paint(); if (Math.abs(at() - saved) >= 5) { saved = at(); save(); } });
-  audio.addEventListener('play', () => { started = true; say(''); fetchLoud(now); state(); paint(); wake(); });
+  audio.addEventListener('play', () => { started = true; say(''); fetchLoud(now); state(); paint(); wake();
+    const row = [...document.querySelectorAll('.bl-row')].find(r => { const b = r.querySelector('.play[data-track]'); return b && mine(data(b)); });
+    if (row) document.title = `${row.querySelector('.share').dataset.title} · Chenjie Shen`; });
   audio.addEventListener('playing', () => { position(); wake(); });
   audio.addEventListener('pause', () => { save(); state(); paint(); wake(); });
   audio.addEventListener('seeked', () => { paint(); position(); });

@@ -139,16 +139,25 @@ function curly(html) {
 const zhBody = html => html.replace(/<h([23])>([^<]*)<\/h\1>/g, (_, n, t) => `<h${n}>${phrases(t)}</h${n}>`)
   .replace(/(?:[\u4e00-\u9fff][，、：；]?){3}[\u4e00-\u9fff][。？！”]*(?=<\/p>)/g, '<span class="nw">$&</span>');
 /* An article often opens with the picture that is its cover on /blog. Whoever opens it from there has just seen it,
-   so the page starts with the words and the picture's caption goes to the credits at the end. */
+   so the page starts with the words. The picture's caption goes with the cover on /blog; only a post with no cover there keeps it at the end. */
 function opening(e, html, zh) {
   const m = /^\s*<figure>\s*<img[^>]*?\ssrc="([^"]*)"[^>]*>\s*(?:<figcaption>([\s\S]*?)<\/figcaption>)?\s*<\/figure>/.exec(html);
   const figure = m && (!e.cover || e.cover === m[1]);
   return {
     html: figure ? html.slice(m[0].length) : html,
-    credit: figure && m[2] ? `<p class="credit">${zh ? '封面：' : 'Cover: '}${m[2]}</p>` : '',
+    caption: figure && m[2] || '',
+    credit: figure && m[2] && !listen.cover(e.id, 'en') ? `<p class="credit">${zh ? '封面：' : 'Cover: '}${m[2]}</p>` : '',
     /* how many blocks were taken from the top, for places saved before */
     cut: (figure ? 1 : 0) + (e.cover ? 1 : 0),
   };
+}
+/* The cover as /blog shows it: the caption stored with the post is its description and tooltip, and a short credit
+   sits under it (the "credit" in gallery/covers/<id>.json if there is one, else the caption itself, cut to a few lines) */
+function coverWithCredit(e, v, lang) {
+  const c = listen.cover(e.id, lang, v.title), caption = c && opening(e, v.html, lang === 'zh').caption;
+  if (!caption) return c && { ...c, credit: '' };
+  const full = unesc(plain(caption)).trim();
+  return { ...c, alt: full, full, credit: c.credit || esc(unesc(caption.replace(/<(?!\/?em>)[^>]*>/g, ''))).replace(/&lt;(\/?)em&gt;/g, '<$1em>') };
 }
 async function bilingualPage(req, res, e) {
   const id = e.id, asked = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
@@ -173,7 +182,7 @@ ${shareRow(url + asked, v.title, asked === 'zh')}`;
 <link rel="alternate" hreflang="zh-CN" href="${url}zh">
 <link rel="alternate" hreflang="x-default" href="${url}en">
 <style>${LANG_CSS}</style>`;
-  return res.send(page(v.title, asBook(asked === 'en' ? curly(body) : body), 'post', false, { code: L.code, meta }));
+  return res.send(page(v.title, asBook(asked === 'en' ? curly(body) : body), 'post', false, { code: L.code, meta, lead: wxPicture(e.id) }));
 }
 
 /* Sharing: plain links to each platform's own share page (no scripts or trackers of theirs) and the link preview tags. */
@@ -210,20 +219,22 @@ async function card(req, res) {
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   res.send(out);
 }
-async function previewTags(e, v, url, zh) {
+async function previewTags(e, v, url, zh, type = 'article') {
   const img = await preview(e, v), desc = v.sub || unesc(plain(v.html)).slice(0, 160);
   const tag = (kind, name, value) => `<meta ${kind}="${name}" content="${esc(value)}">`;
   const og = (name, value) => tag('property', name, value), named = (name, value) => tag('name', name, value);
   return [
     named('description', desc), named('author', AUTHOR),
-    og('og:type', 'article'), og('og:site_name', AUTHOR), og('og:title', v.title), og('og:description', desc), og('og:url', url),
+    og('og:type', type), og('og:site_name', AUTHOR), og('og:title', v.title), og('og:description', desc), og('og:url', url),
     og('og:image', img.url), og('og:image:type', 'image/jpeg'), og('og:image:width', '1200'), og('og:image:height', '630'), og('og:image:alt', img.alt),
     og('og:locale', zh ? 'zh_CN' : 'en_US'), ...(e.zh ? [og('og:locale:alternate', zh ? 'en_US' : 'zh_CN')] : []),
-    og('article:published_time', e.date + 'T12:00:00Z'), og('article:author', AUTHOR),
+    ...(type === 'article' ? [og('article:published_time', e.date + 'T12:00:00Z'), og('article:author', AUTHOR)] : []),
     named('twitter:card', 'summary_large_image'), named('twitter:title', v.title), named('twitter:description', desc), named('twitter:image', img.url), named('twitter:image:alt', img.alt),
     `<link rel="canonical" href="${esc(url)}">`,
   ].join('\n');
 }
+/* WeChat's own share menu is reported (it is not documented) to take its picture from the first large one in the page */
+const wxPicture = id => { const c = listen.cover(id, 'en'); return c ? `<img src="${c.mid}" width="300" height="300" alt="" aria-hidden="true" decoding="async" fetchpriority="low" style="position:absolute;left:-9999px;top:0;width:300px;height:300px">` : ''; };
 const fill = d => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 const line = d => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="line"><path d="${d}"/></svg>`;
 const ICONS = {
@@ -242,17 +253,19 @@ const SHARE_CSS = `.share{margin:44px 0 28px;padding-top:22px;border-top:1px sol
 .share .icons [hidden]{display:none}@media(hover:hover){.share .icons a:hover,.share .icons button:hover{background:var(--berry);color:#fff;transform:translateY(-2px)}}.share .icons :focus-visible{outline:2px solid var(--orange);outline-offset:3px}
 .share svg{width:19px;height:19px;fill:currentColor}.share svg.line{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .share .said{display:block;min-height:1.6em;margin-top:8px;font:400 .85rem/1.6 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute)}
-@media(max-width:560px){.share .icons{display:grid;grid-template-columns:repeat(5,44px);gap:12px}}`;
+@media(max-width:560px){.share .icons{display:grid;grid-template-columns:repeat(5,44px);gap:12px}}
+.wxhint{position:fixed;top:8px;right:8px;z-index:100;display:flex;align-items:center;gap:4px;padding:2px 2px 2px 16px;border-radius:12px;background:var(--ink);color:var(--cream);font:400 .95rem/1.4 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.wxhint button{width:44px;height:44px;border:0;background:none;color:inherit;font-size:1.3rem;cursor:pointer}`;
 function shareBox(url, title, zh, menu) {
   const u = encodeURIComponent(url), t = encodeURIComponent(title), tu = encodeURIComponent(`${title} ${url}`);
-  const L = zh ? { head: '分享', to: n => `分享到 ${n}`, email: '用邮件分享', copy: '复制链接', more: '更多分享方式', done: '链接已复制', fail: '无法复制，链接是：', wx: '点右上角 ···，发送给朋友或分享到朋友圈', wxOpen: '打开这篇文章后，点右上角 ··· 分享' }
-    : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ', wx: 'Tap ··· at the top right to send or post it', wxOpen: 'Open the article, then tap ··· at the top right' };
+  const L = zh ? { head: '分享', to: n => `分享到 ${n}`, email: '用邮件分享', copy: '复制链接', more: '更多分享方式', done: '链接已复制', fail: '无法复制，链接是：' }
+    : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ' };
   /* the menu shows each name beside its icon */
   const NAMES = { linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', reddit: 'Reddit', threads: 'Threads', bluesky: 'Bluesky', email: zh ? '邮件' : 'Email', copy: L.copy, more: zh ? '更多' : 'More' };
   const inside = icon => ICONS[icon] + (menu ? `<span>${NAMES[icon]}</span>` : '');
   const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${inside(icon)}</a>`;
   const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${inside(icon)}</button>`;
-  return `<div class="share${menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}" data-wx="${L.wx}" data-wx-open="${L.wxOpen}"><p class="cap">${L.head}</p><div class="icons">${[
+  return `<div class="share${menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}"><p class="cap">${L.head}</p><div class="icons">${[
     a('linkedin', L.to('LinkedIn'), `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
     a('x', L.to('X'), `https://x.com/intent/tweet?text=${t}&url=${u}`),
     a('facebook', L.to('Facebook'), `https://www.facebook.com/sharer/sharer.php?u=${u}`),
@@ -275,8 +288,21 @@ document.querySelectorAll('.share:not([data-wired])').forEach(box=>{box.dataset.
  copy.addEventListener('click',async()=>{say('');let ok=true;try{await navigator.clipboard.writeText(url)}catch{ok=old()}
   say(ok?box.dataset.done:box.dataset.fail+url);if(ok)timer=setTimeout(()=>say(''),4000)});
  more.addEventListener('click',()=>{if(!wx)return navigator.share({title:box.dataset.title,url}).catch(()=>{});
-  clearTimeout(timer);say(new URL(url,location.href).pathname===location.pathname?box.dataset.wx:box.dataset.wxOpen)});
+  window.wxShare(url)});
 });
+/* inside WeChat the system share sheet cannot send to a chat or to Moments; sharing is done from its own menu at the top right,
+   which shares the page that is open. So a row's Share icon (and More) goes to that article, if need be, and a short hint points to the menu */
+if(/MicroMessenger/i.test(navigator.userAgent)&&!window.wxShare){let shown=false,d;
+ const hint=()=>{shown=true;if(d&&d.isConnected)return;const zh=document.documentElement.lang.startsWith('zh'),x=document.createElement('button');d=document.createElement('div');
+  d.className='wxhint';d.setAttribute('role','status');d.textContent=zh?'点右上角 ··· 分享 ↗':'Tap ··· to share ↗';x.type='button';x.textContent='×';x.setAttribute('aria-label',zh?'关闭':'Close');x.onclick=()=>d.remove();d.append(x);document.body.append(d)};
+ window.wxShare=url=>{const u=new URL(url,location.href);if(u.pathname===location.pathname)return hint();
+  try{sessionStorage.setItem('wxhint',u.pathname)}catch{}location.assign(u.pathname+u.search)};
+ document.addEventListener('click',e=>{const s=e.target.closest('.bl-row .sharemenu summary');if(!s)return;e.preventDefault();window.wxShare(s.parentElement.querySelector('.share').dataset.url)},true);
+ try{if(sessionStorage.getItem('wxhint')===location.pathname){sessionStorage.removeItem('wxhint');hint()}}catch{}
+ /* and once when the reader reaches the share row at the end of an article */
+ const seen=new IntersectionObserver(l=>{if(l.some(i=>i.isIntersecting)){if(!shown)hint();seen.disconnect()}},{threshold:.5});
+ document.querySelectorAll('.share:not(.menu)').forEach(b=>seen.observe(b));
+}
 </script>`;
 const shareRow = (url, title, zh) => `<style>${SHARE_CSS}</style>
 ${shareBox(url, title, zh)}${SHARE_JS}`;
@@ -287,7 +313,7 @@ function cardData(e, asked, index) {
   const lang = e.zh ? asked : isZh(e) ? 'zh' : 'en', v = e.zh && lang === 'zh' ? e.zh : e;
   const title = v.title || 'Untitled', parts = /^(.+?)(?::\s+|：)(.+)$/.exec(title);
   return { id: e.id, lang, year: e.date.slice(0, 4), main: parts?.[1] || title, rest: parts?.[2] || '', href: `/blog/${e.id}${e.zh ? '?lang=' + lang : ''}`, title, date: LANGS[lang].date(e.date),
-    excerpt: v.sub || unesc(plain(v.html)).slice(0, 220), cover: listen.cover(e.id, lang, v.title), audio: index[`${e.id}-${lang}`] };
+    excerpt: v.sub || unesc(plain(v.html)).slice(0, 220), cover: coverWithCredit(e, v, lang), audio: index[`${e.id}-${lang}`] };
 }
 const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
 /* the head of an article: date (and language) and title; with audio, the small player, which moves to the foot of the page */
@@ -310,6 +336,7 @@ function page(title, body, cls = 'post', sub = true, lang) {
   /* the bar and the subscribe box stay in English and say so */
   return html.replace('<html lang="en">', () => `<html lang="${lang.code}">`)
     .replace('</head>', () => `${lang.meta}\n</head>`)
+    .replace(/<body[^>]*>/, m => m + (lang.lead || ''))
     .replace('<nav', '<nav lang="en"')
     .replace('<form class="subscribe"', '<form lang="en" class="subscribe"');
 }
@@ -331,7 +358,7 @@ async function blog(req, res) {
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
     const o = opening(e, e.html, zh);
     const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">← Blog</a></p>${head}\n${o.html}\n${o.credit}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`;
-    return res.send(page(e.title, asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta }));
+    return res.send(page(e.title, asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta, lead: wxPicture(e.id) }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';
@@ -343,12 +370,17 @@ async function blog(req, res) {
   let body = home ? '<h1 class="sr">Blog</h1>' : `<h2>${esc(title)}</h2>${tag ? '<p><a href="/blog">← Blog</a></p>' : ''}`;
   if (!tag && !notes && items.length) {
     /* the list is in English; the choice of language is made inside an article */
-    const index = await listen.audioIndex(file), posts = items.map(i => cardData(i.e, 'en', index));
-    body += listen.blogList(posts, menuFor)
+    /* twenty to a page */
+    const at = Math.min(Math.max(1, Math.floor(Number(req.query.page)) || 1), Math.ceil(items.length / 20));
+    const index = await listen.audioIndex(file), posts = items.slice((at - 1) * 20, at * 20).map(i => cardData(i.e, 'en', index));
+    body += listen.blogList(posts, menuFor, items.length > at * 20 ? `/blog?page=${at + 1}` : '')
       + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.listenAssets() : ''}`;
   } else body += years(items, true);
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';
-  const html = page(title, body, 'allpubs', !notes);
+  /* shared from here (WeChat shares whatever page is open), /blog is introduced by its newest post */
+  const top = home && items[0]?.e;
+  const lang = top ? { code: 'en', meta: await previewTags(top, top, `${SITE}/blog`, isZh(top), 'website'), lead: wxPicture(top.id) } : undefined;
+  const html = page(top ? top.title : title, body, 'allpubs', !notes, lang);
   res.send(home ? current(html, '/blog') : html);
 }
 
