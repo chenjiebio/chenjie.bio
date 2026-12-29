@@ -547,6 +547,9 @@ const SHOW = {
   en: { title: 'Chenjie Shen: Essays', about: 'Essays by Chenjie Shen, read aloud.', code: 'en-us' },
   zh: { title: 'Chenjie Shen：文章', about: 'Chenjie Shen 的文章朗读版。', code: 'zh-cn' },
 };
+/* EP01, EP02…: the number a post got when it was first published (content/episodes.json, kept by publish.mjs) */
+export const epLabel = n => n ? `EP${String(n).padStart(2, '0')}` : '';
+const episodes = async read => JSON.parse(await read('episodes.json') || '{}');
 export async function podcast(req, res, read, today, summary) {
   const lang = String(req.query.lang || ''), show = Object.hasOwn(SHOW, lang) && SHOW[lang];
   if (!show) return res.status(404).end();
@@ -554,7 +557,7 @@ export async function podcast(req, res, read, today, summary) {
   const ids = Object.keys(index).filter(k => k.endsWith('-' + lang)).map(k => k.slice(0, -3));
   const items = (await Promise.all(ids.map(async id => {
     const e = await live(read, id, today), v = e && (lang === 'zh' && e.zh ? e.zh : e);
-    return e && { id, date: e.date, v, a: index[`${id}-${lang}`], art: cover(id, lang) };
+    return e && { id, n: (await episodes(read))[id], date: e.date, v, a: index[`${id}-${lang}`], art: cover(id, lang) };
   }))).filter(Boolean).sort((x, y) => (y.date + y.id).localeCompare(x.date + x.id));
   if (!items.length) return res.status(404).end();
   const self = `${SITE}/podcast/${lang}.xml`;
@@ -579,7 +582,7 @@ ${tag('itunes:author', AUTHOR)}
 <itunes:category text="Science"/>
 <itunes:category text="Technology"/>${image(art)}
 ${items.map(i => `<item>
-${tag('title', i.v.title)}
+${tag('title', i.n ? `${epLabel(i.n)} · ${i.v.title}` : i.v.title)}${i.n ? `\n<itunes:episode>${i.n}</itunes:episode>` : ''}
 ${tag('link', `${SITE}/blog/${i.id}?lang=${lang}`)}
 ${tag('description', (i.v.sub || summary(i.v.html)) + musicNote(i.a))}
 <guid isPermaLink="false">chenjie.bio:${i.id}:${lang}</guid>

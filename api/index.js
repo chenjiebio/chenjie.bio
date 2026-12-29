@@ -41,6 +41,10 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_Yo
 const publishedFiles = () => {
   try { return readdirSync(join(process.cwd(), 'content', 'entries')).filter(n => n.endsWith('.json')).map(n => JSON.parse(readFileSync(join(process.cwd(), 'content', 'entries', n)))); } catch { return []; }
 };
+const episodes = () => { try { return JSON.parse(readFileSync(join(process.cwd(), 'content', 'episodes.json'))); } catch { return {}; } };
+const ep = id => listen.epLabel(episodes()[id]);
+/* a post's name wherever it travels on its own: browser tab, link preview, share sheet, lists */
+const epTitle = (id, title) => [ep(id), title].filter(Boolean).join(' · ');
 const published = async () => publishedFiles().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).filter(e => !e.draft && e.date <= today()).sort((a, b) => !!b.pinned - !!a.pinned);
 
 const clean = html => sanitize(html, {
@@ -64,7 +68,7 @@ const clip = t => t.length > 140 ? t.slice(0, 140) + '…' : t || 'Photo';
 /* the same look as Publications: a year on the left, a line of text and a quiet second line */
 const link = (url, text) => /^https:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : text;
 const item = (i, full) => i.m ? `<li><p class="t">${link(i.m.u, esc(i.m.t))}</p>${i.m.d ? `<p class="au">${esc(i.m.d)}</p>` : ''}</li>`
-  : i.e.kind === 'post' ? `<li><p class="t"><a href="/blog/${i.e.id}">${esc(i.e.title || 'Untitled')}</a></p><p class="au">${long(i.e.date)}</p></li>`
+  : i.e.kind === 'post' ? `<li><p class="t"><a href="/blog/${i.e.id}">${esc(epTitle(i.e.id, i.e.title || 'Untitled'))}</a></p><p class="au">${long(i.e.date)}</p></li>`
   : full ? `<li><div class="t">${i.e.html}</div><p class="au">${long(i.e.date)}${tagLinks(i.e) ? ' · <span class="tags">' + tagLinks(i.e) + '</span>' : ''}</p></li>`
   : `<li><p class="t">${esc(clip(plain(i.e.html)))}</p><p class="au">${long(i.e.date)}</p></li>`;
 const years = (items, full) => {
@@ -179,13 +183,13 @@ async function bilingualPage(req, res, e) {
 ${asked === 'zh' ? zhBody(o.html) : o.html}
 ${o.credit}${music}
 <p class="tags">${tagLinks(e)}</p>
-${shareRow(url + asked, v.title, asked === 'zh')}`;
+${shareRow(url + asked, epTitle(id, v.title), asked === 'zh')}`;
   const meta = `${await previewTags(e, v, url + asked, asked === 'zh')}
 <link rel="alternate" hreflang="en" href="${url}en">
 <link rel="alternate" hreflang="zh-CN" href="${url}zh">
 <link rel="alternate" hreflang="x-default" href="${url}en">
 <style>${LANG_CSS}</style>`;
-  return res.send(page(v.title, asBook(asked === 'en' ? curly(body) : body), 'post', false, { code: L.code, meta, lead: wxPicture(e.id) }));
+  return res.send(page(epTitle(id, v.title), asBook(asked === 'en' ? curly(body) : body), 'post', false, { code: L.code, meta, lead: wxPicture(e.id) }));
 }
 
 /* Sharing: plain links to each platform's own share page (no scripts or trackers of theirs) and the link preview tags. */
@@ -228,11 +232,11 @@ async function previewTags(e, v, url, zh, type = 'article') {
   const og = (name, value) => tag('property', name, value), named = (name, value) => tag('name', name, value);
   return [
     named('description', desc), named('author', AUTHOR),
-    og('og:type', type), og('og:site_name', AUTHOR), og('og:title', v.title), og('og:description', desc), og('og:url', url),
+    og('og:type', type), og('og:site_name', AUTHOR), og('og:title', epTitle(e.id, v.title)), og('og:description', desc), og('og:url', url),
     og('og:image', img.url), og('og:image:type', 'image/jpeg'), og('og:image:width', '1200'), og('og:image:height', '630'), og('og:image:alt', img.alt),
     og('og:locale', zh ? 'zh_CN' : 'en_US'), ...(e.zh ? [og('og:locale:alternate', zh ? 'en_US' : 'zh_CN')] : []),
     ...(type === 'article' ? [og('article:published_time', e.date + 'T12:00:00Z'), og('article:author', AUTHOR)] : []),
-    named('twitter:card', 'summary_large_image'), named('twitter:title', v.title), named('twitter:description', desc), named('twitter:image', img.url), named('twitter:image:alt', img.alt),
+    named('twitter:card', 'summary_large_image'), named('twitter:title', epTitle(e.id, v.title)), named('twitter:description', desc), named('twitter:image', img.url), named('twitter:image:alt', img.alt),
     `<link rel="canonical" href="${esc(url)}">`,
   ].join('\n');
 }
@@ -301,14 +305,14 @@ const isZh = e => { const words = plain(e.title + e.html); return (words.match(/
 function cardData(e, asked, index) {
   const lang = e.zh ? asked : isZh(e) ? 'zh' : 'en', v = e.zh && lang === 'zh' ? e.zh : e;
   const title = v.title || 'Untitled', parts = /^(.+?)(?::\s+|：)(.+)$/.exec(title);
-  return { id: e.id, lang, year: e.date.slice(0, 4), main: parts?.[1] || title, rest: parts?.[2] || '', href: `/blog/${e.id}${e.zh ? '?lang=' + lang : ''}`, title, date: LANGS[lang].date(e.date),
+  return { id: e.id, lang, year: e.date.slice(0, 4), main: parts?.[1] || title, rest: parts?.[2] || '', href: `/blog/${e.id}${e.zh ? '?lang=' + lang : ''}`, title, date: [ep(e.id), LANGS[lang].date(e.date)].filter(Boolean).join(' · '),
     excerpt: v.sub || unesc(plain(v.html)).slice(0, 220), cover: coverWithCredit(e, v, lang), audio: index[`${e.id}-${lang}`] };
 }
-const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
+const menuFor = p => shareBox(SITE + p.href, epTitle(p.id, p.title), p.lang === 'zh', true);
 /* the head of an article: date (and language) and title; with audio, the small player, which moves to the foot of the page */
 async function articleHead(e, v, lang, date, links) {
   const p = cardData(e, lang, await listen.audioIndex(file)), zh = lang === 'zh';
-  return `<header class="arthead"><div class="arttop"><p class="cap">${date}</p>${links ? listen.langMenu(lang, links) : ''}</div>
+  return `<header class="arthead"><div class="arttop"><p class="cap">${[ep(e.id), date].filter(Boolean).join(' · ')}</p>${links ? listen.langMenu(lang, links) : ''}</div>
 <h1>${zh ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>
 ${listen.actions(p, menuFor(p))}</header>${listen.cardAssets()}${p.audio ? listen.playerAssets() : ''}
 `;
@@ -347,8 +351,8 @@ async function blog(req, res) {
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
     const o = opening(e, e.html, zh);
     const music = zh ? '' : listen.musicCredit((await listen.audioIndex(file))[`${e.id}-en`]);
-    const body = `<p class="backtop" data-cut="${o.cut}">${backLink(zh ? LANGS.zh : LANGS.en)}</p>${head}\n${o.html}\n${o.credit}${music}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`;
-    return res.send(page(e.title, asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta, lead: wxPicture(e.id) }));
+    const body = `<p class="backtop" data-cut="${o.cut}">${backLink(zh ? LANGS.zh : LANGS.en)}</p>${head}\n${o.html}\n${o.credit}${music}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, epTitle(e.id, e.title), zh)}`;
+    return res.send(page(epTitle(e.id, e.title), asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta, lead: wxPicture(e.id) }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';
@@ -363,14 +367,14 @@ async function blog(req, res) {
     /* twenty to a page */
     const at = Math.min(Math.max(1, Math.floor(Number(req.query.page)) || 1), Math.ceil(items.length / 20));
     const index = await listen.audioIndex(file), posts = items.slice((at - 1) * 20, at * 20).map(i => cardData(i.e, 'en', index));
-    body += listen.blogList(posts, p => shareBox(SITE + p.href, p.title, p.lang === 'zh', 'row'), items.length > at * 20 ? `/blog?page=${at + 1}` : '')
+    body += listen.blogList(posts, p => shareBox(SITE + p.href, epTitle(p.id, p.title), p.lang === 'zh', 'row'), items.length > at * 20 ? `/blog?page=${at + 1}` : '')
       + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.listenAssets() : ''}`;
   } else body += years(items, true);
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';
   /* shared from here (WeChat shares whatever page is open), /blog is introduced by its newest post */
   const top = home && items[0]?.e;
   const lang = top ? { code: 'en', meta: await previewTags(top, top, `${SITE}/blog`, isZh(top), 'website'), lead: wxPicture(top.id) } : undefined;
-  const html = page(top ? top.title : title, body, 'allpubs', !notes, lang);
+  const html = page(top ? epTitle(top.id, top.title) : title, body, 'allpubs', !notes, lang);
   res.send(home ? current(html, '/blog') : html);
 }
 

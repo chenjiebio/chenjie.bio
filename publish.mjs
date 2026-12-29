@@ -73,6 +73,13 @@ for (const [key, a] of Object.entries(mine)) if (audio[key] && a.added > audio[k
 for (const a of Object.values(audio)) for (const path of [a.file, a.loud]) if (path) want.set(path, local(path) || await need(path));
 if (stored_audio) want.set('audio/index.json', Buffer.from(JSON.stringify(audio)));
 
+/* every post gets the next number the first time it is published, and keeps it: a number is never reused */
+const numbers = JSON.parse(local('episodes.json') || '{}');
+const fresh = [...want].filter(([path]) => path.startsWith('entries/')).map(([, data]) => JSON.parse(data))
+  .filter(e => e.kind === 'post' && !numbers[e.id]).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
+for (const e of fresh) numbers[e.id] = Math.max(0, ...Object.values(numbers)) + 1;
+want.set('episodes.json', Buffer.from(JSON.stringify(numbers, null, 1) + '\n'));
+
 const same = (a, b) => a && (a.equals(b) || (a.toString().startsWith('{') && JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b))));
 const writes = [...want].filter(([path, data]) => !same(local(path), data));
 const removes = ['entries', 'media', 'audio'].flatMap(here).filter(path => !want.has(path) && !path.endsWith('/index.json'));
