@@ -4,7 +4,7 @@ import { put, get, list, del } from '@vercel/blob';
 import sanitize from 'sanitize-html';
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { asBook } from './_book.js';
 import * as listen from './_listen.js';
@@ -23,6 +23,12 @@ async function read(pathname) {
   const r = await get(pathname, { access: 'private', useCache: false });
   return r && r.statusCode === 200 ? Buffer.from(await new Response(r.stream).arrayBuffer()) : null;
 }
+/* What is published is a set of files in content/, deployed with the site: public pages never ask the store, so
+   they stay up when it does not. The store holds drafts and what visitors send in; publish.mjs writes content/. */
+const STORE_DOWN = true; /* suspended 2026-12-29: hides Subscribe and Ask; set to false once the store works again */
+async function file(pathname) {
+  try { return readFileSync(join(process.cwd(), 'content', pathname)); } catch { return null; }
+}
 async function entries() {
   const names = [];
   let cursor;
@@ -32,7 +38,10 @@ async function entries() {
 }
 /* "today" where the author lives: a piece dated later than this is scheduled and stays hidden */
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
-const published = async () => (await entries()).filter(e => !e.draft && e.date <= today()).sort((a, b) => !!b.pinned - !!a.pinned);
+const publishedFiles = () => {
+  try { return readdirSync(join(process.cwd(), 'content', 'entries')).filter(n => n.endsWith('.json')).map(n => JSON.parse(readFileSync(join(process.cwd(), 'content', 'entries', n)))); } catch { return []; }
+};
+const published = async () => publishedFiles().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).filter(e => !e.draft && e.date <= today()).sort((a, b) => !!b.pinned - !!a.pinned);
 
 const clean = html => sanitize(html, {
   allowedTags: ['p', 'div', 'br', 'hr', 'h2', 'h3', 'strong', 'b', 'em', 'i', 'u', 'a', 'ul', 'ol', 'li', 'blockquote', 'img', 'pre', 'code', 's', 'strike', 'figure', 'figcaption', 'iframe'],
@@ -147,7 +156,7 @@ async function preview(e, v) {
   try {
     const name = MEDIA.exec(src)?.[1];
     if (name) {
-      const { width, height } = await (await import('sharp')).default(await read('media/' + name)).metadata();
+      const { width, height } = await (await import('sharp')).default(await file('media/' + name)).metadata();
       if (width >= 1200 && height >= 630 && width / height >= 1 && width / height <= 2.6) return { url: `${SITE}/api?op=card&name=${name}`, alt };
     }
   } catch (err) { console.error(err); }
@@ -155,7 +164,7 @@ async function preview(e, v) {
 }
 async function card(req, res) {
   const name = String(req.query.name || '');
-  const data = /^[a-z0-9-]+\.jpg$/.test(name) && await read('media/' + name);
+  const data = /^[a-z0-9-]+\.jpg$/.test(name) && await file('media/' + name);
   if (!data) return res.status(404).end();
   const sharp = (await import('sharp')).default;
   const out = await sharp(data).rotate().resize(1200, 630, { fit: 'cover', position: 'attention' }).jpeg({ quality: 86 }).toBuffer();
@@ -243,7 +252,7 @@ function cardData(e, asked, index) {
 const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
 /* the head of an article: date (and language), title, standfirst, one quiet line of actions; then the player if needed */
 async function articleHead(e, v, lang, date, links) {
-  const p = cardData(e, lang, await listen.audioIndex(read)), zh = lang === 'zh';
+  const p = cardData(e, lang, await listen.audioIndex(file)), zh = lang === 'zh';
   return `<header class="arthead"><div class="arttop"><p class="cap">${date}</p>${links ? listen.langMenu(lang, links) : ''}</div>
 <h1>${zh ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>${v.sub ? `<p class="dek">${zh ? phrases(esc(v.sub)) : esc(v.sub)}</p>` : ''}
 ${listen.actions(p, menuFor(p))}</header>${listen.cardAssets()}${p.audio ? listen.playerAssets() : ''}
@@ -255,8 +264,8 @@ function page(title, body, cls = 'post', sub = true, lang) {
   const home = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
   const head = home.slice(0, home.indexOf('</head>')).replace(/<meta (name="description"|property="og:)[^>]*>\n|<script type="application\/ld\+json">.*?<\/script>\n/g, '').replace(/<title>.*?<\/title>/, () => `<title>${esc(title)} · Chenjie Shen</title>`);
   const nav = /<nav>[\s\S]*?<\/nav>/.exec(home)[0].replaceAll('href="#"', 'href="/"').replaceAll('href="#', 'href="/#')
-    .replace(' style="display:none"', process.env.ANTHROPIC_API_KEY ? '' : ' style="display:none"');
-  const html = `${head}<style>.post .rows img{display:block;max-width:min(100%,460px);margin-top:10px}.post .rows p{margin:0 0 8px}.post p.small{font-size:.86em;color:var(--mute)}.post p.large{font-size:1.3em;line-height:1.6}.post figure{margin:28px 0}.post figure img{margin:0 auto}.post figcaption{text-align:center;color:var(--mute);font-size:.9rem;margin-top:8px}.post figcaption:empty{display:none}.post iframe{width:100%;aspect-ratio:16/9;border:0}.post .cover{width:100%;margin:8px 0 24px}.tags a{margin-right:12px;color:var(--berry)}nav .links a[aria-current=page]{background:var(--berry);color:var(--cream)}</style></head>\n<body>\n${nav}\n<main class="${cls}">\n${body}\n${sub ? SUBSCRIBE : ''}\n</main>\n</body>\n</html>`;
+    .replace(' style="display:none"', process.env.ANTHROPIC_API_KEY && !STORE_DOWN ? '' : ' style="display:none"');
+  const html = `${head}<style>.post .rows img{display:block;max-width:min(100%,460px);margin-top:10px}.post .rows p{margin:0 0 8px}.post p.small{font-size:.86em;color:var(--mute)}.post p.large{font-size:1.3em;line-height:1.6}.post figure{margin:28px 0}.post figure img{margin:0 auto}.post figcaption{text-align:center;color:var(--mute);font-size:.9rem;margin-top:8px}.post figcaption:empty{display:none}.post iframe{width:100%;aspect-ratio:16/9;border:0}.post .cover{width:100%;margin:8px 0 24px}.tags a{margin-right:12px;color:var(--berry)}nav .links a[aria-current=page]{background:var(--berry);color:var(--cream)}</style></head>\n<body>\n${nav}\n<main class="${cls}">\n${body}\n${sub && !STORE_DOWN ? SUBSCRIBE : ''}\n</main>\n</body>\n</html>`;
   if (!lang) return html;
   /* the bar and the subscribe box stay in English and say so */
   return html.replace('<html lang="en">', () => `<html lang="${lang.code}">`)
@@ -295,7 +304,7 @@ async function blog(req, res) {
     const chosen = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
     if (chosen) res.setHeader('Set-Cookie', `lang=${chosen}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
     const lang = chosen || /(?:^|;\s*)lang=(en|zh)\b/.exec(req.headers.cookie || '')?.[1] || 'en';
-    const index = await listen.audioIndex(read), posts = items.map(i => cardData(i.e, lang, index));
+    const index = await listen.audioIndex(file), posts = items.map(i => cardData(i.e, lang, index));
     const links = Object.entries(LANGS).filter(([k]) => k === 'en' || items.some(i => i.e[k])).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog?lang=${k}`, current: k === lang }));
     body += listen.blogList(posts, menuFor, links.length > 1 ? listen.langMenu(lang, links) : '')
       + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.listenAssets() : ''}`;
@@ -308,13 +317,14 @@ async function blog(req, res) {
 async function feed(req, res) {
   const items = timeline(await published(), true).slice(0, Math.min(8, Math.max(3, Number(req.query.n) || 6)));
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ask: !!process.env.ANTHROPIC_API_KEY, html: items.length ? years(items, false) + '<a class="all" href="/updates">All updates →</a>' : '' });
+  res.json({ ask: !!process.env.ANTHROPIC_API_KEY && !STORE_DOWN, html: items.length ? years(items, false) + '<a class="all" href="/updates">All updates →</a>' : '' });
 }
 
 async function media(req, res) {
   const name = String(req.query.name || '');
   if (!/^[a-z0-9-]+\.jpg$/.test(name)) return res.status(404).end();
-  const data = await read('media/' + name);
+  /* the editor also shows pictures that are not published yet */
+  const data = await file('media/' + name) || (signedIn(req) ? await read('media/' + name) : null);
   if (!data) return res.status(404).end();
   res.setHeader('Content-Type', 'image/jpeg');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -477,8 +487,8 @@ export default async function handler(req, res) {
       if (op === 'feed') return await feed(req, res);
       if (op === 'media') return await media(req, res);
       if (op === 'card') return await card(req, res);
-      if (op === 'audio') return await listen.audio(req, res, read, today());
-      if (op === 'podcast') return await listen.podcast(req, res, read, today(), html => unesc(plain(html)).slice(0, 300));
+      if (op === 'audio') return await listen.audio(req, res, file, today());
+      if (op === 'podcast') return await listen.podcast(req, res, file, today(), html => unesc(plain(html)).slice(0, 300));
       if (op === 'entries') {
         res.setHeader('Cache-Control', 'no-store');
         return signedIn(req) ? res.json(await entries()) : res.status(401).json({ error: 'signed out' });

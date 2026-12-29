@@ -45,6 +45,9 @@ posts/_template.md
 # the Vercel version: back end and writing page
 !api/
 !api/**
+# what is published: entries, pictures and audio (never drafts or visitors' data)
+!content/
+!content/**
 !write.html
 !ask.html
 !resources.html

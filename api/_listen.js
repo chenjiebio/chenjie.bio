@@ -2,7 +2,6 @@
    Covers are files (gallery/covers/, made by cover.mjs). Audio lives in the private Blob store (put there by audio.mjs):
    audio/index.json = { "<post-id>-<en|zh>": { file, bytes, duration, chapters: [{ start, title }], peaks, loud, added } }.
    With no audio attached, no page gets a play button, a waveform or a player, and the feeds answer 404. */
-import { get, issueSignedToken, presignUrl } from '@vercel/blob';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -515,25 +514,21 @@ const live = async (read, id, today) => {
   const stored = await read(`entries/${id}.json`), e = stored && JSON.parse(stored);
   return e && e.kind === 'post' && !e.draft && e.date <= today ? e : null;
 };
-/* The store is private and files are too large to pass through a function, so this answers with a redirect
-   to a signed address on the Blob CDN, which serves byte ranges (seeking) itself. */
+/* the audio is a file of the site (content/audio), named after its contents, so it can be cached for good */
 export async function audio(req, res, read, today) {
   const id = String(req.query.id || ''), lang = String(req.query.lang || '');
   const a = /^[a-z0-9-]{1,40}$/.test(id) && /^(en|zh)$/.test(lang) && (await audioIndex(read))[`${id}-${lang}`];
   if (!a || !await live(read, id, today)) return res.status(404).end();
   /* the loudness track the waveform moves by; its address changes with the recording */
   if (req.query.loud) {
-    const r = a.loud && await get(a.loud, { access: 'private', useCache: false });
-    if (!r || r.statusCode !== 200) return res.status(404).end();
+    const data = a.loud && await read(a.loud);
+    if (!data) return res.status(404).end();
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    return res.status(200).send(Buffer.from(await new Response(r.stream).arrayBuffer()));
+    return res.status(200).send(data);
   }
-  const validUntil = Date.now() + 12 * 36e5, operation = req.method === 'HEAD' ? 'head' : 'get';
-  const token = await issueSignedToken({ pathname: a.file, operations: [operation], validUntil });
-  const { presignedUrl } = await presignUrl(token, { operation, pathname: a.file, access: 'private', validUntil });
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Location', presignedUrl);
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Location', '/content/' + a.file);
   return res.status(302).end();
 }
 
