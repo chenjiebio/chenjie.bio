@@ -178,9 +178,10 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 
 /* close an open share menu with Escape or a click elsewhere */
 const MENU_JS = `if(/MicroMessenger/i.test(navigator.userAgent))document.documentElement.classList.add('wx');
+if(!window.menus){window.menus=1;
 document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.pop[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});
-document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop:not(.langmenu)')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop:not(.langmenu)')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);}`;
 
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
 
@@ -299,7 +300,9 @@ function listener() {
   const start = () => (audio.defaultPlaybackRate = audio.playbackRate = rate = chosen(), audio.play()).catch(e => { if (e.name !== 'AbortError') say(SAY[now.zh ? 'zh' : 'en'].fail); });
   const toggle = tr => { load(tr); audio.paused ? start() : audio.pause(); };
   window.listen = {
-    toggle, rate: () => rate, playing: tr => playing() && mine(tr), at: tr => mine(tr) ? at() : stored(tr), length: tr => mine(tr) ? length() : tr.duration,
+    toggle, rate: () => rate, key: () => now?.key || '', going: () => playing(),
+    /* a page was loaded into this window: take up its waveforms and play buttons */
+    refresh: () => { waves().forEach(w => widths.observe(w.firstElementChild)); say(''); fetchLoud(now || {}); state(); paint(); wake(); }, playing: tr => playing() && mine(tr), at: tr => mine(tr) ? at() : stored(tr), length: tr => mine(tr) ? length() : tr.duration,
     to: (tr, t) => { load(tr); seek(t); },
   };
 
@@ -307,7 +310,7 @@ function listener() {
      made by audio.mjs) read at the audio's own clock. Each bar answers a little differently, as speech does. */
   let raf = 0, stamp = 0, clockNow = 0, alive = 0;
   const fetchLoud = tr => {
-    if (!tr.loud || loud[tr.key] !== undefined || !waves().length) return;
+    if (!tr?.loud || loud[tr.key] !== undefined || !waves().length) return;
     loud[tr.key] = null;
     fetch(tr.loud).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => { loud[tr.key] = new Uint8Array(b); wake(); }).catch(() => { delete loud[tr.key]; });
   };
@@ -428,7 +431,72 @@ function listener() {
   addEventListener('pageshow', e => { if (!e.persisted) return; if (now && audio.paused) { const t = stored(now); if (audio.readyState) audio.currentTime = t; else resume = t; } paint(); });
   paint();
 }
-export const listenAssets = () => `<style>${WAVE_CSS}</style>\n<script>(${listener})();</script>`;
+/* While something plays, going between /blog and its articles does not leave the page: the other page is fetched and
+   put in this window around the same <audio>, with its address, title and Back. A reload would stop the sound, and
+   phones do not let it start again without a tap. Anything unexpected falls back to an ordinary load. */
+function stay() {
+  if (window.staying) return;
+  window.staying = true;
+  const root = document.documentElement, ours = u => u.origin === location.origin && /^\/blog(\/[a-z0-9-]+)?$/.test(u.pathname);
+  const HEAD = 'style,meta[property],meta[name]:not([name=viewport]),link[rel=canonical],link[rel=alternate]';
+  let shown = location.pathname + location.search, latest = 0;
+  const keep = y => { try { history.replaceState({ ...history.state, stay: true, y }, ''); } catch {} };
+  async function visit(url, push) {
+    const me = ++latest, away = () => push ? location.assign(url) : location.reload();
+    try {
+      const r = await fetch(url, { headers: { Accept: 'text/html' } });
+      if (!r.ok) throw new Error(r.status);
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      if (me !== latest) return;
+      const to = new URL(r.url); to.hash = url.hash;
+      const strip = doc.querySelector('.ln-mini');
+      /* only the list, and an article whose player is for what is playing */
+      if (!ours(to) || to.pathname !== '/blog' && (!strip || JSON.parse(strip.dataset.track).key !== window.listen.key())) return away();
+      const y = push ? 0 : history.state?.y || 0;
+      if (push) { keep(scrollY); history.pushState({ stay: true }, '', to); }
+      history.scrollRestoration = 'manual';
+      shown = to.pathname + to.search;
+      document.dispatchEvent(new CustomEvent('page:leave'));
+      /* scripts are held back until everything is in place */
+      const scripts = [...doc.querySelectorAll('script')].filter(s => !s.type || s.type === 'text/javascript');
+      scripts.forEach(s => { s.type = 'text/held'; });
+      root.lang = doc.documentElement.lang;
+      root.className = root.classList.contains('wx') ? 'wx' : ''; root.removeAttribute('style');
+      document.head.querySelectorAll(HEAD).forEach(e => e.remove());
+      document.head.append(...[...doc.head.querySelectorAll(HEAD)].map(e => document.importNode(e, true)));
+      const sound = document.getElementById('ln-audio');
+      [...document.body.childNodes].forEach(n => { if (n !== sound) n.remove(); });
+      [...doc.body.childNodes].forEach(n => document.body.insertBefore(document.importNode(n, true), sound));
+      document.title = doc.title;
+      scrollTo({ top: 0, behavior: 'instant' });
+      for (const held of document.body.querySelectorAll('script[type="text/held"]')) {
+        const s = document.createElement('script'); s.textContent = held.textContent; held.replaceWith(s);
+      }
+      /* the bar's own script (in the head of a loaded page) for the new bar */
+      const bar = document.createElement('script'); bar.src = '/nav.js'; document.body.append(bar);
+      window.listen.refresh();
+      if (y) scrollTo({ top: y, behavior: 'instant' });
+    } catch (err) { console.error(err); if (me === latest) away(); }
+  }
+  addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !window.listen.going()) return;
+    const a = e.target.closest?.('a[href]');
+    if (!a || a.target && a.target !== '_self' || a.hasAttribute('download')) return;
+    const u = new URL(a.href);
+    if (!ours(u) || u.hash && u.pathname + u.search === shown) return;
+    /* the other language has its own page and player: loaded as usual */
+    const lang = u.searchParams.get('lang');
+    if (lang && !window.listen.key().endsWith('-' + lang)) return;
+    e.preventDefault();
+    visit(u, true);
+  });
+  /* Back and Forward between pages that share this window */
+  addEventListener('popstate', () => {
+    if (location.pathname + location.search === shown) return;
+    if (window.listen.going()) visit(new URL(location.href), false); else location.reload();
+  });
+}
+export const listenAssets = () => `<style>${WAVE_CSS}</style>\n<script>(${listener})();(${stay})();</script>`;
 
 /* ---------- articles: a small strip in the page's bottom line, which opens into a card ---------- */
 const MINI_CSS = `.ln-mini,.ln-card{font:400 13px/1.2 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none}
@@ -472,6 +540,8 @@ function mini() {
   const tr = JSON.parse(strip.dataset.track), $ = s => card.querySelector(s), range = $('input'), [now, all] = card.querySelectorAll('.ln-times span'), more = strip.querySelector('.ln-more');
   const zh = tr.zh, clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
   let dragging = false;
+  const life = new AbortController(), signal = life.signal, watchers = [];
+  document.addEventListener('page:leave', () => { life.abort(); watchers.forEach(w => w.disconnect()); }, { signal });
   document.body.append(strip, card);
   function paint() {
     const t = dragging ? Number(range.value) : listen.at(tr), length = listen.length(tr), on = listen.playing(tr);
@@ -508,16 +578,17 @@ function mini() {
   $('.ln-fwd').addEventListener('click', () => listen.to(tr, listen.at(tr) + 15));
   range.addEventListener('input', () => { dragging = true; paint(); });
   range.addEventListener('change', () => { dragging = false; listen.to(tr, Number(range.value)); });
-  document.addEventListener('pointerdown', e => { if (!card.contains(e.target) && !strip.contains(e.target)) close(); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) { e.stopPropagation(); close(true); } }, true);
-  addEventListener('resize', () => close());
-  addEventListener('hashchange', () => close());
-  document.addEventListener('listen', paint);
+  document.addEventListener('pointerdown', e => { if (!card.contains(e.target) && !strip.contains(e.target)) close(); }, { capture: true, signal });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) { e.stopPropagation(); close(true); } }, { capture: true, signal });
+  addEventListener('resize', () => close(), { signal });
+  addEventListener('hashchange', () => close(), { signal });
+  document.addEventListener('listen', paint, { signal });
   /* the page-by-page view is built after this runs; a page turn closes the card */
   let page = null;
-  const watch = () => { place(); const n = document.querySelector('.bkcount')?.textContent ?? null; if (n !== page) { if (page !== null) close(); page = n; } };
-  new MutationObserver(watch).observe(document.body, { childList: true, subtree: true, characterData: true });
-  new MutationObserver(watch).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  const watch = () => { place(); const count = document.querySelector('.bkcount'), n = count?.textContent ?? null; if (n !== page) { if (page !== null && count?.dataset.by !== 'voice') close(); page = n; } };
+  watchers.push(new MutationObserver(watch), new MutationObserver(watch));
+  watchers[0].observe(document.body, { childList: true, subtree: true, characterData: true });
+  watchers[1].observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   watch(); paint();
 }
 export const playerAssets = () => `${listenAssets()}<style>${MINI_CSS}</style>\n<script>(${mini})();</script>`;

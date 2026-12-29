@@ -50,6 +50,7 @@ const read = async path => {
 };
 const index = JSON.parse(await read('audio/index.json') || '{}');
 if (action === 'list') { console.log(JSON.stringify(index, null, 2)); process.exit(0); }
+const cuesFor = path => path.replace(/\.mp3$/, '.cues.json');
 const key = `${id}-${lang}`, old = index[key], before = old && { ...old };
 
 if (action === 'wave') {
@@ -89,10 +90,16 @@ if (action === 'wave') {
   });
   const path = `audio/${key}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.mp3`;
   await put(path, data, { access: 'private', allowOverwrite: true, contentType: 'audio/mpeg', multipart: data.length > 8e6 });
+  if (meta.sentences?.length) {
+    const s = meta.sentences;
+    s.forEach(([start, end, text], i) => { if (!(start >= (i ? s[i - 1][1] : 0) && end > start && end <= duration && text)) fail(`Sentence ${i + 1}: needs [start, end, text], in order, inside the file`); });
+    await put(cuesFor(path), JSON.stringify({ duration: Math.round(duration * 10) / 10, sentences: s }), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
+  }
   index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, peaks: peaks(file), loud: await putLoud(file, key), ...(meta.aiVoice === false && { aiVoice: false }), ...(meta.music && { music: meta.music }), added: new Date().toISOString() };
 }
 await put('audio/index.json', JSON.stringify(index), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
 for (const part of ['file', 'loud']) if (before?.[part] && before[part] !== index[key]?.[part]) await del(before[part]);
+if (before?.file && before.file !== index[key]?.file) await del(cuesFor(before.file));
 if (action === 'wave') console.log(`Waveform of ${key}: ${old.peaks.join(' ')}`);
 execFileSync('node', ['publish.mjs'], { stdio: 'inherit' });
 if (action === 'wave') process.exit(0);

@@ -96,7 +96,12 @@ for (const [key, a] of Object.entries(mine)) if (!audio[key] && kept.has(`entrie
 /* a recording put into content/ by hand while the store was unreachable is newer than the store's: keep it */
 for (const [key, a] of Object.entries(mine)) if (audio[key] && a.added > audio[key].added) audio[key] = a;
 /* file names carry a hash of their contents, so one already here need not be fetched again */
-for (const a of Object.values(audio)) for (const path of [a.file, a.loud]) if (path) want.set(path, local(path) || await need(path));
+for (const a of Object.values(audio)) {
+  for (const path of [a.file, a.loud]) if (path) want.set(path, local(path) || await need(path));
+  /* the sentence timings for reading along, where the recording has them (named after the audio file) */
+  const cues = a.file.replace(/\.mp3$/, '.cues.json'), times = local(cues) || await read(cues);
+  if (times) want.set(cues, times);
+}
 if (stored_audio) want.set('audio/index.json', Buffer.from(JSON.stringify(audio)));
 
 /* every post gets the next number the first time it is published, and keeps it: a number is never reused */

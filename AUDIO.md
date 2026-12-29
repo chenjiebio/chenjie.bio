@@ -23,6 +23,10 @@ From a WAV: `ffmpeg -i in.wav -af loudnorm=I=-16:TP=-1 -ar 44100 -ac 1 -b:a 96k 
   `"chapters": []` gives no chapter list.
 - `music`: `{ "title", "by", "url", "licence", "licenceUrl" }` for licensed music in the recording. It puts a credit line at
   the end of the article (English) and in the feed's episode description; give it again whenever you attach that audio.
+- `sentences`: `[[start, end, "text"], …]`, every spoken sentence of the article in order, as it is written there
+  (headings left out). With it, an English article reads along: the sentence being spoken is tinted and the pages turn
+  by themselves. Kept beside the audio as `<audio file name>.cues.json`, so it belongs to that recording only. If the
+  sentences are not exactly the article's text (check after editing it), the page shows no tint.
 - `aiVoice`: kept in the store (`false` for a recording made by a person); the pages do not show it.
 
 ## Attach

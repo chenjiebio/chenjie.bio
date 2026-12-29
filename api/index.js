@@ -8,6 +8,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { asBook } from './_book.js';
 import * as listen from './_listen.js';
+import { followAssets } from './_follow.js';
 
 const DAYS = 30;
 const password = () => process.env.ADMIN_PASSWORD || '';
@@ -314,7 +315,7 @@ async function articleHead(e, v, lang, date, links) {
   const p = cardData(e, lang, await listen.audioIndex(file)), zh = lang === 'zh';
   return `<header class="arthead"><div class="arttop"><p class="cap">${[ep(e.id), date].filter(Boolean).join(' · ')}</p>${links ? listen.langMenu(lang, links) : ''}</div>
 <h1>${zh ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>
-${listen.actions(p, menuFor(p))}</header>${listen.cardAssets()}${p.audio ? listen.playerAssets() : ''}
+${listen.actions(p, menuFor(p))}</header>${listen.cardAssets()}${p.audio ? listen.playerAssets() : ''}${lang === 'en' ? await followAssets(file, p.audio) : ''}
 `;
 }
 

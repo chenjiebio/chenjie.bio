@@ -149,6 +149,9 @@ html.bk .post h2,html.bk .post:lang(zh) h2{font-size:1.3rem}
 function book() {
   const root = document.documentElement, main = document.querySelector('main.post'), nav = document.querySelector('nav');
   const zh = root.lang.startsWith('zh');
+  /* the next page may be loaded into this same window (so the sound goes on): everything listening is taken down then */
+  const life = new AbortController(), signal = life.signal;
+  const listen = (target, name, fn, options) => target.addEventListener(name, fn, typeof options === 'boolean' ? { capture: options, signal } : { ...options, signal });
   const T = zh ? { prev: '上一页', next: '下一页', toc: '目录', top: '开头', page: (a, b) => `第 ${a} 页，共 ${b} 页` }
     : { prev: 'Previous page', next: 'Next page', toc: 'Contents', top: 'Beginning', page: (a, b) => `Page ${a} of ${b}` };
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -518,6 +521,7 @@ function book() {
     main.append(spacer);
     buildToc();
     show(at.b || at.f ? Math.min(spreads() - 1, Math.floor(columnOf(at) / per)) : 0);
+    document.dispatchEvent(new CustomEvent('bk:layout'));
   }
 
   function fit(f, room) {
@@ -593,8 +597,10 @@ function book() {
 
   /* ---------- turning ---------- */
   const pageOf = e => Math.floor((firstColumn(e) ?? 0) / per);
-  function show(s) {
+  function show(s, voice) {
     spread = aim = Math.max(0, Math.min(spreads() - 1, s));
+    /* the player's card stays open when it is the voice that turns */
+    count.dataset.by = voice ? 'voice' : '';
     main.scrollTop = 0; main.scrollLeft = spread * stride;
     count.textContent = `${spread + 1} / ${spreads()}`;
     fill.style.width = (spread + 1) / spreads() * 100 + '%';
@@ -607,24 +613,27 @@ function book() {
     toc.querySelectorAll('button').forEach((b, i) => i - 1 === current ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
   }
   let lastUsed = null, turning = null, soft = null, aim = 0;
-  function settled(section) {
+  const turned = () => document.dispatchEvent(new CustomEvent('bk:turn', { detail: { spread: aim } }));
+  function settled(section, voice) {
     at = section ? { b: blocks.indexOf(section), f: 0 } : anchorOf(spread);
     store.set(KEY, JSON.stringify({ ...at, v: 2 }));
     /* only when the address really changes (apps watch it); Safari throws if it changes too often */
     const hash = section ? '#' + section.id : '';
     if (location.hash !== hash) try { history.replaceState(history.state, '', location.pathname + location.search + hash); } catch {}
-    said.textContent = T.page(spread + 1, spreads());
+    /* pages the voice turns are not announced over it */
+    if (!voice) said.textContent = T.page(spread + 1, spreads());
   }
-  function go(s, section) {
+  function go(s, section, voice) {
     s = Math.max(0, Math.min(spreads() - 1, s));
-    closeShare();
+    if (!voice) closeShare();
     if (s === aim) return;
     const forward = s > aim, next = Math.abs(s - aim) === 1;
     aim = s;
-    const apply = () => { show(aim); settled(section); };
+    if (!voice) turned();
+    const apply = () => { show(aim, voice); settled(section, voice); };
     cancelAnimationFrame(tween); tween = 0;
     turning?.skipTransition();
-    if (plain) return apply();
+    if (plain || document.hidden) return apply();
     /* a reader who asks for less motion gets a short soft slide with a fade, not the turn */
     if (still.matches) { apply(); soft?.cancel(); soft = main.animate([{ opacity: .25, transform: `translateX(${forward ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); return; }
     /* on a phone the next page slides in by scrolling, as under a finger: no extra layers and no snapshots */
@@ -661,7 +670,7 @@ function book() {
     if (open) (toc.querySelector('[aria-current]') || toc.querySelector('button'))?.focus({ preventScroll: true });
   }
   contents.addEventListener('click', () => openToc(toc.hidden));
-  addEventListener('click', e => {
+  listen(window, 'click', e => {
     const b = e.detail && e.target instanceof Element && e.target.closest('.bknav button, .pop summary');
     if (b) b.blur();
   });
@@ -676,8 +685,8 @@ function book() {
      the screen, where the browser's own swipe goes back */
   const OWN = 'a,button,input,select,textarea,summary,label,form,details,iframe,audio,video,[role=button],.share,.listen,.player,.bktop,.bkfoot,.bktoc,nav';
   let down = null, swiped = 0;
-  addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now(), busy: !!getSelection().toString() || !toc.hidden || !!shareOpen() }; }, true);
-  addEventListener('click', e => {
+  listen(window, 'pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now(), busy: !!getSelection().toString() || !toc.hidden || !!shareOpen() }; }, true);
+  listen(window, 'click', e => {
     if (!on) return;
     if (!toc.hidden && !e.target.closest('.bktoc,.bkcontents')) return openToc(false);
     const d = down; down = null;
@@ -686,7 +695,7 @@ function book() {
     if (e.clientY > innerHeight - dockHeight()) return;
     go(aim + (e.clientX > root.clientWidth / 2 ? 1 : -1));
   });
-  addEventListener('keydown', e => {
+  listen(window, 'keydown', e => {
     if (!on) return;
     if (e.key === 'Escape' && !toc.hidden) { openToc(false); contents.focus(); return; }
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -710,7 +719,7 @@ function book() {
     };
     step(begun);
   }
-  addEventListener('touchstart', e => {
+  listen(window, 'touchstart', e => {
     if (touch?.drag) slide(spread * stride, () => {});
     const x = e.touches[0].clientX;
     touch = on && e.touches.length === 1 && e.target instanceof Element && !e.target.closest('input,textarea,select,.player,.bktoc,.bktop,.bkfoot,nav')
@@ -718,7 +727,7 @@ function book() {
       ? { x, y: e.touches[0].clientY, seen: [[x, e.timeStamp]], drag: false } : null;
   }, { passive: true });
   /* the page follows the finger (in WeChat it turns when the finger lifts) */
-  addEventListener('touchmove', e => {
+  listen(window, 'touchmove', e => {
     if (!touch) return;
     if (e.touches.length !== 1 || getSelection().toString()) { const was = touch.drag; touch = null; if (was) slide(spread * stride, () => {}); return; }
     const x = e.touches[0].clientX, dx = x - touch.x, dy = e.touches[0].clientY - touch.y;
@@ -738,13 +747,14 @@ function book() {
     const x = e.changedTouches[0].clientX, dx = x - t.x, [x0, t0] = t.seen[0], speed = (x - x0) / Math.max(1, e.timeStamp - t0);
     const far = Math.abs(dx) > stride * .2 ? Math.sign(dx) : 0, flick = Math.abs(speed) > .35 && Math.abs(dx) > 24 ? Math.sign(speed) : 0;
     const way = cancelled ? 0 : -(flick || far), to = Math.max(0, Math.min(spreads() - 1, spread + (way && way === -Math.sign(dx) ? way : 0)));
-    const turned = to !== spread;
+    const moved = to !== spread;
     if (plain) return go(to);
     aim = to;
-    slide(to * stride, () => { show(to); if (turned) settled(); });
+    if (moved) document.dispatchEvent(new CustomEvent('bk:turn', { detail: { spread: to } }));
+    slide(to * stride, () => { show(to); if (moved) settled(); });
   }
-  addEventListener('touchend', e => release(e, false), { passive: true });
-  addEventListener('touchcancel', e => release(e, true), { passive: true });
+  listen(window, 'touchend', e => release(e, false), { passive: true });
+  listen(window, 'touchcancel', e => release(e, true), { passive: true });
 
   /* find-in-page, Tab and screen readers scroll the article themselves: settle on the page they went to */
   let settle;
@@ -754,13 +764,13 @@ function book() {
     settle = setTimeout(() => {
       if (!on || touch?.drag || tween || Math.abs(main.scrollLeft - spread * stride) < 2 && !main.scrollTop) return;
       const s = Math.floor((main.scrollLeft + stride / 2) / stride);
-      show(s); at = anchorOf(spread); store.set(KEY, JSON.stringify({ ...at, v: 2 }));
+      show(s); turned(); at = anchorOf(spread); store.set(KEY, JSON.stringify({ ...at, v: 2 }));
     }, 60);
   });
   main.addEventListener('focusin', e => {
     if (!on || !e.target.matches(':focus-visible')) return;
     const r = e.target.getClientRects()[0];
-    if (r) requestAnimationFrame(() => { const s = Math.floor(column(e.target.getClientRects()[0] || r) / per); if (s !== spread) { show(s); at = anchorOf(spread); } else main.scrollLeft = spread * stride; });
+    if (r) requestAnimationFrame(() => { const s = Math.floor(column(e.target.getClientRects()[0] || r) / per); if (s !== spread) { show(s); turned(); at = anchorOf(spread); } else main.scrollLeft = spread * stride; });
   });
 
   /* the other language opens at the same place */
@@ -769,7 +779,7 @@ function book() {
   let again, lastW = root.clientWidth, lastH = stable();
   const relayout = () => { clearTimeout(again); again = setTimeout(layout, 120); };
   /* the address bar coming or going changes neither of these, so the pages stay as they are */
-  addEventListener('resize', () => {
+  listen(window, 'resize', () => {
     if (root.clientWidth === lastW && stable() === lastH) return;
     lastW = root.clientWidth; lastH = stable(); relayout();
   });
@@ -778,16 +788,19 @@ function book() {
   probe.style.cssText = 'position:fixed;left:0;top:0;width:10rem;height:1px;visibility:hidden;pointer-events:none';
   document.body.append(probe);
   let probeW = probe.offsetWidth;
-  new ResizeObserver(() => { if (probe.offsetWidth !== probeW) { probeW = probe.offsetWidth; relayout(); } }).observe(probe);
+  const sized = new ResizeObserver(() => { if (probe.offsetWidth !== probeW) { probeW = probe.offsetWidth; relayout(); } });
+  sized.observe(probe);
+  const watched = [sized];
   /* the audio player opened, closed or grew: keep the pages above it */
   const player = document.getElementById('player');
   if (player) {
     let h = dockHeight();
     const watch = () => { const now = dockHeight(); if (now !== h) { h = now; layout(); } };
-    new ResizeObserver(watch).observe(player);
-    new MutationObserver(watch).observe(player, { attributes: true, attributeFilter: ['hidden'] });
+    const size = new ResizeObserver(watch), shown = new MutationObserver(watch);
+    size.observe(player); shown.observe(player, { attributes: true, attributeFilter: ['hidden'] });
+    watched.push(size, shown);
   }
-  addEventListener('hashchange', () => { const h = heads.find(x => '#' + x.id === location.hash); if (h && on) go(pageOf(h), h); });
+  listen(window, 'hashchange', () => { const h = heads.find(x => '#' + x.id === location.hash); if (h && on) go(pageOf(h), h); });
 
   /* ---------- start ---------- */
   async function start() {
@@ -808,21 +821,37 @@ function book() {
       new Promise(r => setTimeout(r, 3500)),
     ]);
     await ready();
+    if (signal.aborted) return;
     on = true;
     root.classList.add('bk');
     typeset();
     layout();
     await ready(); /* laying out may have asked for more fonts */
+    if (signal.aborted) return;
     layout();
     root.classList.remove('bk-wait');
     images.forEach(i => { if (!i.complete) i.addEventListener('load', relayout, { once: true }); });
-    document.fonts?.addEventListener('loadingdone', relayout);
+    if (document.fonts) listen(document.fonts, 'loadingdone', relayout);
   }
+
+  listen(document, 'page:leave', () => {
+    on = false; life.abort(); clearTimeout(again); clearTimeout(settle); cancelAnimationFrame(tween); turning?.skipTransition();
+    for (const o of watched) o.disconnect();
+    window.reader = null;
+  });
+  /* for reading along (_follow.js) */
+  window.reader = {
+    get on() { return on; }, get spread() { return aim; }, get per() { return per; },
+    column,
+    busy: () => !!touch || !toc.hidden || !!shareOpen() || !!getSelection().toString(),
+    /* still: without the turning motion */
+    turn: (s, still) => { if (!still) return go(s, undefined, true); if (s !== spread) { show(s, true); settled(undefined, true); } },
+  };
 
   start().catch(e => { console.error(e); on = false; root.classList.remove('bk', 'bk-wait'); });
 }
 
-const ASSETS = `<style>${CSS}</style><script>document.addEventListener('DOMContentLoaded',${book})</script>`;
+const ASSETS = `<style>${CSS}</style><script>(()=>{const open=${book};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',open):open()})()</script>`;
 
 /* wraps the inside of <main class="post"> */
 export const asBook = body => `${WAIT}${sections(body)}\n${ASSETS}`;
