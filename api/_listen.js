@@ -464,6 +464,10 @@ function mini() {
 export const playerAssets = () => `${listenAssets()}<style>${MINI_CSS}</style>\n<script>(${mini})();</script>`;
 
 /* ---------- the audio file and the feeds ---------- */
+/* The credit a recording's music is licensed on ("music" in audio/index.json): one small line at the end of the article,
+   and the same in the episode's description. "" for a recording without it. */
+export const musicCredit = a => a?.music ? `<p class="credit">Music: <a href="${esc(a.music.url)}">“${esc(a.music.title)}”</a> by ${esc(a.music.by)}, <a href="${esc(a.music.licenceUrl)}">${esc(a.music.licence)}</a>, edited.</p>` : '';
+const musicNote = a => a.music ? `\n\nMusic: "${a.music.title}" by ${a.music.by}, ${a.music.licence}, edited. ${a.music.url} ${a.music.licenceUrl}` : '';
 const live = async (read, id, today) => {
   const stored = await read(`entries/${id}.json`), e = stored && JSON.parse(stored);
   return e && e.kind === 'post' && !e.draft && e.date <= today ? e : null;
@@ -524,7 +528,7 @@ ${tag('itunes:author', AUTHOR)}
 ${items.map(i => `<item>
 ${tag('title', i.v.title)}
 ${tag('link', `${SITE}/blog/${i.id}?lang=${lang}`)}
-${tag('description', i.v.sub || summary(i.v.html))}
+${tag('description', (i.v.sub || summary(i.v.html)) + musicNote(i.a))}
 <guid isPermaLink="false">chenjie.bio:${i.id}:${lang}</guid>
 ${tag('pubDate', new Date(i.date + 'T12:00:00Z').toUTCString())}
 <enclosure url="${SITE}/audio/${i.id}/${lang}.mp3" length="${Number(i.a.bytes)}" type="audio/mpeg"/>

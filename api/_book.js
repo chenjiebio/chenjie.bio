@@ -15,6 +15,7 @@ const CSS = `
 /* the end of a post: a hairline and one quiet row of share icons; the way back is at the top */
 .post>p.backtop{margin:0 0 18px;font:400 .9rem/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif}html.bk .post>p.backtop{display:none}
 .post>p.credit{margin:14px 0 0;font:400 .76rem/1.55 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute);text-align:left}
+.post>p.credit a{color:inherit;text-decoration:underline;text-underline-offset:.18em}
 .post>.share{--tap:40px;position:relative;margin:28px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}
 .post .share .cap{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .post .sharepanel .share .cap{position:static;width:auto;height:auto;clip-path:none}

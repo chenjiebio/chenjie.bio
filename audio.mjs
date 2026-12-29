@@ -100,7 +100,7 @@ if (action === 'wave') {
   });
   const path = `audio/${key}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.mp3`;
   await put(path, data, { access: 'private', allowOverwrite: true, contentType: 'audio/mpeg', multipart: data.length > 8e6 });
-  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, peaks: peaks(file), loud: await putLoud(file, key), ...(meta.aiVoice === false && { aiVoice: false }), added: new Date().toISOString() };
+  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, peaks: peaks(file), loud: await putLoud(file, key), ...(meta.aiVoice === false && { aiVoice: false }), ...(meta.music && { music: meta.music }), added: new Date().toISOString() };
 }
 await put('audio/index.json', JSON.stringify(index), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
 for (const part of ['file', 'loud']) if (before?.[part] && before[part] !== index[key]?.[part]) await del(before[part]);

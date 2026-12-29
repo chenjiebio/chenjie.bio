@@ -172,9 +172,10 @@ async function bilingualPage(req, res, e) {
   const links = Object.entries(LANGS).filter(([k]) => k === 'en' || e[k]).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog/${id}?lang=${k}`, current: k === asked }));
   const head = await articleHead(e, v, asked, L.date(e.date), links);
   const o = opening(e, v.html, asked === 'zh');
+  const music = asked === 'en' ? listen.musicCredit((await listen.audioIndex(file))[`${id}-en`]) : '';
   const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">${L.back}</a></p>${head}
 ${asked === 'zh' ? zhBody(o.html) : o.html}
-${o.credit}
+${o.credit}${music}
 <p class="tags">${tagLinks(e)}</p>
 ${shareRow(url + asked, v.title, asked === 'zh')}`;
   const meta = `${await previewTags(e, v, url + asked, asked === 'zh')}
@@ -340,7 +341,8 @@ async function blog(req, res) {
     const url = `${SITE}/blog/${e.id}`, zh = isZh(e);
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
     const o = opening(e, e.html, zh);
-    const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">← Blog</a></p>${head}\n${o.html}\n${o.credit}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`;
+    const music = zh ? '' : listen.musicCredit((await listen.audioIndex(file))[`${e.id}-en`]);
+    const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">← Blog</a></p>${head}\n${o.html}\n${o.credit}${music}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`;
     return res.send(page(e.title, asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta, lead: wxPicture(e.id) }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */

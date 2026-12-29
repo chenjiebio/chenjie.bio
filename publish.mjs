@@ -67,6 +67,8 @@ const audio = {};
 for (const [key, a] of Object.entries(all)) if (ids.has(key.slice(0, -3))) audio[key] = a;
 /* posts kept from content/ keep their recordings too */
 for (const [key, a] of Object.entries(mine)) if (!audio[key] && kept.has(`entries/${key.slice(0, -3)}.json`)) audio[key] = a;
+/* a recording put into content/ by hand while the store was unreachable is newer than the store's: keep it */
+for (const [key, a] of Object.entries(mine)) if (audio[key] && a.added > audio[key].added) audio[key] = a;
 /* file names carry a hash of their contents, so one already here need not be fetched again */
 for (const a of Object.values(audio)) for (const path of [a.file, a.loud]) if (path) want.set(path, local(path) || await need(path));
 if (stored_audio) want.set('audio/index.json', Buffer.from(JSON.stringify(audio)));
