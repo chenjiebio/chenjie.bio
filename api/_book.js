@@ -79,7 +79,7 @@ html.bk .bktoc:not([hidden]){display:block;position:fixed;left:max(8px,calc(var(
 .bktoc button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:44px;margin:0;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:400 14px/1.4 Inter,"PingFang SC","Microsoft YaHei",sans-serif;text-align:left;letter-spacing:0;text-transform:none;cursor:pointer}
 .bktoc button:hover{background:#efede8}.bktoc button[aria-current]{color:var(--berry)}.bktoc span+span{color:var(--mute);font-variant-numeric:tabular-nums}
 
-/* ---- the page turn: the old sheet is drawn away with a soft shadow at its edge ---- */
+/* ---- the page turn on a computer: the old sheet is drawn away with a soft shadow at its edge (phones: see go) ---- */
 html.bk .bkedge.on{display:block;position:fixed;z-index:2;top:0;width:clamp(44px,6vw,96px);height:var(--bk-view);pointer-events:none;view-transition-name:bk-edge}
 .bkedge.fwd{right:0;background:linear-gradient(90deg,rgba(60,40,20,0),rgba(60,40,20,.1) 30%,#e9e4da 46%,#fffefb 80%,#e4ded2);box-shadow:16px 0 30px -4px rgba(40,20,10,.28);animation:bk-fwd var(--bk-time) cubic-bezier(.4,.1,.3,1) both}
 .bkedge.back{left:0;background:linear-gradient(270deg,rgba(60,40,20,0),rgba(60,40,20,.1) 30%,#e9e4da 46%,#fffefb 80%,#e4ded2);box-shadow:-16px 0 30px -4px rgba(40,20,10,.28);animation:bk-back var(--bk-time) cubic-bezier(.4,.1,.3,1) both}
@@ -99,6 +99,7 @@ html.bk-turning::view-transition-old(bk-page){z-index:1;mix-blend-mode:normal;an
 html.bk-turning.bk-backward::view-transition-old(bk-page){animation-name:bk-peelback}
 @keyframes bk-peel{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 100% 0 0)}}
 @keyframes bk-peelback{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+html.bk-plain .bkprog i{transition:none}
 html.bk .bkfade{animation:bk-fade .2s ease-out}
 @keyframes bk-fade{from{opacity:.2}}
 }
@@ -120,6 +121,11 @@ function book() {
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const KEY = 'book:at:' + location.pathname;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+  /* Phones never get the View Transition turn: it keeps screen-sized pictures of the old and new page on the graphics
+     chip, and WeChat on iPhone closed on turning. Inside WeChat (plain) a page is simply swapped, with no motion at all. */
+  const ua = navigator.userAgent, plain = /MicroMessenger/i.test(ua);
+  const phone = plain || /iPhone|iPad|iPod|Android/.test(ua) || matchMedia('(pointer: coarse)').matches || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  if (plain) root.classList.add('bk-plain');
   const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
   const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 
@@ -218,6 +224,7 @@ function book() {
   }
   function layout() {
     if (!on) return;
+    cancelAnimationFrame(tween); tween = 0;
     scrollTo({ top: 0, behavior: 'instant' });
     const vw = root.clientWidth, vh = stable(), small = vw < 600, dock = dockHeight(), view = vh - dock;
     per = vw >= 1100 && vw > vh ? 2 : 1;
@@ -351,20 +358,30 @@ function book() {
   function settled(section) {
     at = section ? { b: blocks.indexOf(section), f: 0 } : anchorOf(spread);
     store.set(KEY, JSON.stringify({ ...at, v: 2 }));
-    history.replaceState(history.state, '', location.pathname + location.search + (section ? '#' + section.id : ''));
+    /* only when the address really changes (apps watch it); Safari throws if it changes too often */
+    const hash = section ? '#' + section.id : '';
+    if (location.hash !== hash) try { history.replaceState(history.state, '', location.pathname + location.search + hash); } catch {}
     said.textContent = T.page(spread + 1, spreads());
   }
   function go(s, section) {
     s = Math.max(0, Math.min(spreads() - 1, s));
     closeShare();
     if (s === aim) return;
-    const forward = s > aim;
+    const forward = s > aim, next = Math.abs(s - aim) === 1;
     aim = s;
     const apply = () => { show(aim); settled(section); };
     cancelAnimationFrame(tween); tween = 0;
     turning?.skipTransition();
+    if (plain) return apply();
     /* a reader who asks for less motion gets a short soft slide with a fade, not the turn */
     if (still.matches) { apply(); soft?.cancel(); soft = main.animate([{ opacity: .25, transform: `translateX(${forward ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); return; }
+    /* on a phone the next page slides in by scrolling, as under a finger: no extra layers and no snapshots */
+    if (phone) {
+      const from = main.scrollLeft;
+      apply();
+      if (next) { main.scrollLeft = from; slide(spread * stride, () => {}); }
+      return;
+    }
     if (!document.startViewTransition) { apply(); main.classList.remove('bkfade'); void main.offsetWidth; main.classList.add('bkfade'); return; }
     root.classList.add('bk-turning'); root.classList.toggle('bk-backward', !forward);
     const t = turning = document.startViewTransition(() => {
@@ -448,7 +465,7 @@ function book() {
       && !getSelection().toString() && toc.hidden && !shareOpen() && x > EDGE && x < root.clientWidth - EDGE && (window.visualViewport?.scale || 1) <= 1.05
       ? { x, y: e.touches[0].clientY, seen: [[x, e.timeStamp]], drag: false } : null;
   }, { passive: true });
-  /* the page follows the finger */
+  /* the page follows the finger (in WeChat it turns when the finger lifts) */
   addEventListener('touchmove', e => {
     if (!touch) return;
     if (e.touches.length !== 1 || getSelection().toString()) { const was = touch.drag; touch = null; if (was) slide(spread * stride, () => {}); return; }
@@ -459,7 +476,7 @@ function book() {
       touch.drag = true; turning?.skipTransition(); cancelAnimationFrame(tween); tween = 0; show(aim);
     }
     const end = !spread && dx > 0 || spread >= spreads() - 1 && dx < 0; /* nothing there: it gives only a little */
-    main.scrollLeft = spread * stride - (end ? dx * .25 : dx);
+    if (!plain) main.scrollLeft = spread * stride - (end ? dx * .25 : dx);
     touch.seen.push([x, e.timeStamp]); if (touch.seen.length > 5) touch.seen.shift();
   }, { passive: true });
   function release(e, cancelled) {
@@ -470,6 +487,7 @@ function book() {
     const far = Math.abs(dx) > stride * .2 ? Math.sign(dx) : 0, flick = Math.abs(speed) > .35 && Math.abs(dx) > 24 ? Math.sign(speed) : 0;
     const way = cancelled ? 0 : -(flick || far), to = Math.max(0, Math.min(spreads() - 1, spread + (way && way === -Math.sign(dx) ? way : 0)));
     const turned = to !== spread;
+    if (plain) return go(to);
     aim = to;
     slide(to * stride, () => { show(to); if (turned) settled(); });
   }
