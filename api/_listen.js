@@ -524,8 +524,8 @@ export const playerAssets = () => `${listenAssets()}<style>${MINI_CSS}</style>\n
 /* ---------- the audio file and the feeds ---------- */
 /* The credit a recording's music is licensed on ("music" in audio/index.json): one small line at the end of the article,
    and the same in the episode's description. "" for a recording without it. */
-export const musicCredit = a => a?.music ? `<p class="credit">Music: <a href="${esc(a.music.url)}">“${esc(a.music.title)}”</a> by ${esc(a.music.by)}, <a href="${esc(a.music.licenceUrl)}">${esc(a.music.licence)}</a>, edited.</p>` : '';
-const musicNote = a => a.music ? `\n\nMusic: "${a.music.title}" by ${a.music.by}, ${a.music.licence}, edited. ${a.music.url} ${a.music.licenceUrl}` : '';
+export const musicCredit = a => a?.music ? `<p class="credit">Music: <a href="${esc(a.music.url)}">“${esc(a.music.title)}”</a> by ${esc(a.music.by)}, <a href="${esc(a.music.licenceUrl)}">${esc(a.music.licence)}</a>, edited.${a.music.also ? ` ${esc(a.music.also)}.` : ''}</p>` : '';
+const musicNote = a => a.music ? `\n\nMusic: "${a.music.title}" by ${a.music.by}, ${a.music.licence}, edited. ${a.music.url} ${a.music.licenceUrl}${a.music.also ? ` ${a.music.also}.` : ''}` : '';
 const live = async (read, id, today) => {
   const stored = await read(`entries/${id}.json`), e = stored && JSON.parse(stored);
   return e && e.kind === 'post' && !e.draft && e.date <= today ? e : null;
