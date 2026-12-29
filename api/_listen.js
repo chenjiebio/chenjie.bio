@@ -142,6 +142,8 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
 .bl-line{grid-column:1/-1;gap:12px;padding-top:6px}.bl-listen{column-gap:12px}
 .bl .wave{padding:10px 0}.bl .wave i{flex-basis:3px}.bl .wave i:not(:nth-child(3n+2)){display:none}}
+/* inside WeChat a page cannot open the share sheet: a row has no Share icon there, and no empty line for it */
+.wx .bl-line .sharemenu,.wx .bl-line:not(:has(.bl-listen,.play)){display:none}
 .bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}
 `;
 

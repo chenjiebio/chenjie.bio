@@ -253,9 +253,7 @@ const SHARE_CSS = `.share{margin:44px 0 28px;padding-top:22px;border-top:1px sol
 .share .icons [hidden]{display:none}@media(hover:hover){.share .icons a:hover,.share .icons button:hover{background:var(--berry);color:#fff;transform:translateY(-2px)}}.share .icons :focus-visible{outline:2px solid var(--orange);outline-offset:3px}
 .share svg{width:19px;height:19px;fill:currentColor}.share svg.line{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .share .said{display:block;min-height:1.6em;margin-top:8px;font:400 .85rem/1.6 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute)}
-@media(max-width:560px){.share .icons{display:grid;grid-template-columns:repeat(5,44px);gap:12px}}
-.wxhint{position:fixed;top:8px;right:8px;z-index:100;display:flex;align-items:center;gap:4px;padding:2px 2px 2px 16px;border-radius:12px;background:var(--ink);color:var(--cream);font:400 .95rem/1.4 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)}
-.wxhint button{width:44px;height:44px;border:0;background:none;color:inherit;font-size:1.3rem;cursor:pointer}`;
+@media(max-width:560px){.share .icons{display:grid;grid-template-columns:repeat(5,44px);gap:12px}}`;
 function shareBox(url, title, zh, menu) {
   const u = encodeURIComponent(url), t = encodeURIComponent(title), tu = encodeURIComponent(`${title} ${url}`);
   const L = zh ? { head: '分享', to: n => `分享到 ${n}`, email: '用邮件分享', copy: '复制链接', more: '更多分享方式', done: '链接已复制', fail: '无法复制，链接是：' }
@@ -280,29 +278,14 @@ function shareBox(url, title, zh, menu) {
 const SHARE_JS = `<script>
 document.querySelectorAll('.share:not([data-wired])').forEach(box=>{box.dataset.wired=1;const said=box.querySelector('[role=status]'),url=box.dataset.url;let timer;
  const copy=box.querySelector('[data-do=copy]'),more=box.querySelector('[data-do=more]');
- /* inside WeChat the system share sheet's Send to Chat and Moments do nothing: point to WeChat's own menu instead */
- const wx=/MicroMessenger/i.test(navigator.userAgent);
- copy.hidden=false;more.hidden=!wx&&!navigator.share;
+ /* inside WeChat the system share sheet's Send to Chat and Moments do nothing, so More is not offered there: WeChat's own menu shares the page */
+ copy.hidden=false;more.hidden=!navigator.share||/MicroMessenger/i.test(navigator.userAgent);
  const say=t=>{clearTimeout(timer);said.textContent=t};
  const old=()=>{const a=document.createElement('textarea');a.value=url;a.readOnly=true;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();copy.focus();return ok};
  copy.addEventListener('click',async()=>{say('');let ok=true;try{await navigator.clipboard.writeText(url)}catch{ok=old()}
   say(ok?box.dataset.done:box.dataset.fail+url);if(ok)timer=setTimeout(()=>say(''),4000)});
- more.addEventListener('click',()=>{if(!wx)return navigator.share({title:box.dataset.title,url}).catch(()=>{});
-  window.wxShare(url)});
+ more.addEventListener('click',()=>navigator.share({title:box.dataset.title,url}).catch(()=>{}));
 });
-/* inside WeChat the system share sheet cannot send to a chat or to Moments; sharing is done from its own menu at the top right,
-   which shares the page that is open. So a row's Share icon (and More) goes to that article, if need be, and a short hint points to the menu */
-if(/MicroMessenger/i.test(navigator.userAgent)&&!window.wxShare){let shown=false,d;
- const hint=()=>{shown=true;if(d&&d.isConnected)return;const zh=document.documentElement.lang.startsWith('zh'),x=document.createElement('button');d=document.createElement('div');
-  d.className='wxhint';d.setAttribute('role','status');d.textContent=zh?'点右上角 ··· 分享 ↗':'Tap ··· to share ↗';x.type='button';x.textContent='×';x.setAttribute('aria-label',zh?'关闭':'Close');x.onclick=()=>d.remove();d.append(x);document.body.append(d)};
- window.wxShare=url=>{const u=new URL(url,location.href);if(u.pathname===location.pathname)return hint();
-  try{sessionStorage.setItem('wxhint',u.pathname)}catch{}location.assign(u.pathname+u.search)};
- document.addEventListener('click',e=>{const s=e.target.closest('.bl-row .sharemenu summary');if(!s)return;e.preventDefault();window.wxShare(s.parentElement.querySelector('.share').dataset.url)},true);
- try{if(sessionStorage.getItem('wxhint')===location.pathname){sessionStorage.removeItem('wxhint');hint()}}catch{}
- /* and once when the reader reaches the share row at the end of an article */
- const seen=new IntersectionObserver(l=>{if(l.some(i=>i.isIntersecting)){if(!shown)hint();seen.disconnect()}},{threshold:.5});
- document.querySelectorAll('.share:not(.menu)').forEach(b=>seen.observe(b));
-}
 </script>`;
 const shareRow = (url, title, zh) => `<style>${SHARE_CSS}</style>
 ${shareBox(url, title, zh)}${SHARE_JS}`;
