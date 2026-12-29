@@ -29,12 +29,11 @@ export async function audioIndex(read) {
 const svg = (d, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"${cls}><path d="${d}"/></svg>`;
 const PLAY = svg('M8 5.5v13l11-6.500z', ' class="i-play"'), PAUSE = svg('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', ' class="i-pause"');
 const line = d => svg(d, ' class="line"');
-const SHARE = line('M12 15V3.500M8 7l4-4 4 4M8 10.500H6v10h12v-10h-2');
 const GLOBE = line('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9s.5-6 3.500-9');
 const TICK = line('M5 12.500 10 17.500 19 7');
 const TEXT = {
-  en: { share: 'Share', language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min`, seek: 'Position in the audio' },
-  zh: { share: '分享', language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟`, seek: '播放进度' },
+  en: { language: 'Language', play: 'Play', listen: 'Listen', min: n => `${n} min`, seek: 'Position in the audio' },
+  zh: { language: '语言', play: '播放', listen: '收听', min: n => `${n} 分钟`, seek: '播放进度' },
 };
 const minutes = s => Math.max(1, Math.round(s / 60));
 
@@ -59,7 +58,7 @@ function waveform(p) {
   const T = TEXT[p.lang], peaks = p.audio.peaks?.length ? p.audio.peaks : Array(84).fill(30);
   return `<div class="wave-box"><div class="wave" role="slider" tabindex="0" aria-label="${T.seek}: ${esc(p.title)}" aria-valuemin="0" aria-valuemax="${p.audio.duration}" aria-valuenow="0" data-peaks="${peaks.map(v => Math.round(Number(v)) || 0).join(',')}" data-track="${esc(JSON.stringify(track(p)))}"><canvas aria-hidden="true"></canvas></div><span class="wave-tip" aria-hidden="true"></span></div>`;
 }
-/* one row per post, newest first: cover, then date and title, and on the bottom line the recording and Share */
+/* one row per post, newest first: cover, then date and title, the share icons under them, and the recording on the bottom line */
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 /* a square on phones, 3:2 elsewhere; the first two are wanted at once, the rest when they come near */
 const picture = (p, i) => `<a class="bl-pic" href="${p.href}" tabindex="-1"${p.cover.full ? ` title="${esc(p.cover.full)}"` : ''}><picture><source media="(max-width:700px)" srcset="${p.cover.small} 1x, ${p.cover.mid} 2x"><img src="${p.cover.wideSmall}" width="900" height="600"${i > 1 ? ' loading="lazy"' : ''} decoding="async" alt="${esc(p.cover.alt)}"></picture></a>`;
@@ -68,17 +67,12 @@ const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span c
 /* "Title, year. Maker": the maker moves to the next line as one piece when the line is narrow. After the year if
    there is one (a maker may have initials), else after the last full stop; anything else wraps as usual */
 const kept = credit => credit.replace(/^(.*?\d{4}\)?\.|.*\.)\s+([^.]*(?:\b[A-Z]\.[^.]*)*)$/, '$1 <span class="bl-maker">$2</span>');
-/* the title, then the share button: it keeps to the last word, so it never starts a line of its own */
-function heading(p, box) {
-  const text = p.main.trim(), cut = p.lang === 'zh' ? text.length - Array.from(text).slice(-2).join('').length : text.lastIndexOf(' ') + 1;
-  const head = text.slice(0, cut), name = `${TEXT[p.lang].share}: ${p.title}`;
-  return `<h2 class="bl-title" aria-label="${esc(text)}">${head ? `<a href="${p.href}" aria-label="${esc(text)}">${esc(head)}</a>` : ''}<span class="bl-tail"><a href="${p.href}"${head ? ' tabindex="-1" aria-hidden="true"' : ''}>${esc(text.slice(cut))}</a><span class="bl-share"><button type="button" class="bl-sharebtn" aria-expanded="false" aria-label="${esc(name)}" title="${TEXT[p.lang].share}">${SHARE}</button><span class="bl-sharerow" hidden>${box}</span></span></span></h2>`;
-}
 const row = (p, box, i) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
 ${p.cover ? `<div class="bl-shot"><div class="bl-frame">${picture(p, i)}${playButton(p)}</div>${p.cover.credit ? `<p class="bl-credit" title="${esc(p.cover.full)}">${kept(p.cover.credit)}</p>` : ''}</div>` : ''}
 <div class="bl-words"><p class="bl-date">${p.date}</p>
-${heading(p, box)}
+<h2 class="bl-title"><a href="${p.href}">${esc(p.main.trim())}</a></h2>
 ${p.rest ? `<p class="bl-sub"><a href="${p.href}" tabindex="-1">${esc(p.rest)}</a></p>` : ''}</div>
+<div class="bl-share">${box}</div>
 <div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? recording(p) : ''}</div></article>`;
 export function blogList(posts, box, older = '') {
   return `<div class="bl">${posts.map((p, i) => row(p, box(p), i)).join('')}${older ? `<p class="bl-more"><a href="${older}">Older</a></p>` : ''}</div>`;
@@ -125,11 +119,11 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 /* /blog: a compact list, the same for one post or fifty */
 .allpubs:has(.bl){padding-top:20px;padding-bottom:60px}
 .bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.bl .bl-row{display:grid;grid-template-columns:clamp(240px,29vw,360px) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:clamp(24px,3vw,48px);margin:0;padding:32px 0;border-bottom:1px solid var(--line)}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
-.bl-shot{grid-row:1/3;align-self:start;min-width:0}.bl-frame{position:relative}.bl-maker{display:inline-block}.bl .bl-credit{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:7px 0 0;font:400 11.5px/1.45 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-pic{display:block;aspect-ratio:3/2;border-radius:4px;overflow:hidden;background:#000}.bl-pic picture{display:contents}.bl-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:55% 60%}
+.bl .bl-row{display:grid;grid-template-columns:clamp(240px,29vw,360px) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:clamp(24px,3vw,48px);margin:0;padding:32px 0;border-bottom:1px solid var(--line)}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
+.bl-shot{grid-row:1/4;align-self:start;min-width:0}.bl-frame{position:relative}.bl-maker{display:inline-block}.bl .bl-credit{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:7px 0 0;font:400 11.5px/1.45 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-pic{display:block;aspect-ratio:3/2;border-radius:4px;overflow:hidden;background:#000}.bl-pic picture{display:contents}.bl-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:55% 60%}
 .bl-shot .play{position:absolute;left:16px;bottom:16px;width:52px;height:52px;background:var(--cream);color:var(--berry);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .bl-shot .play svg{width:22px;height:22px}@media(hover:hover){.bl-shot .play:hover{background:#fff}}
-.bl-words{position:relative;min-width:0;overflow-wrap:break-word}
+.bl-words{min-width:0;overflow-wrap:break-word}
 .bl .bl-date{margin:0;font:400 12px/1 Inter,"PingFang SC",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
 .bl .bl-title{margin:10px 0 6px;font:300 40px/1.12 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}
 .bl .bl-sub{margin:0;font:italic 300 22px/1.3 Newsreader,Georgia,serif;color:var(--ink);text-wrap:pretty}
@@ -141,35 +135,27 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl .wave-box{flex:1;min-width:0;margin:0}.bl-listen{position:relative}
 .bl .ln-time{font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}.bl .ln-time{display:inline-grid;font-variant-numeric:tabular-nums}.bl .ln-time>span,.bl .ln-time::before,.bl .ln-time::after{grid-area:1/1}.bl .ln-time::before{content:attr(data-min);visibility:hidden}.bl .ln-time::after{content:attr(data-room);visibility:hidden}
 .bl .ln-said{flex-basis:100%}
-/* share: a quiet icon after the title; its choices open in one line, beside it or in the date line (MENU_JS places them) */
-.bl-line:empty{display:none}.bl-tail{white-space:nowrap}
-.bl-share{display:inline-block;width:17px;height:17px;margin-left:16px;vertical-align:middle;line-height:0;white-space:normal}
-.bl .bl-sharebtn{position:relative;display:block;width:17px;height:17px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);cursor:pointer;transform:none}
-.bl-sharebtn::before{content:"";position:absolute;inset:-14px}
-.bl-sharebtn svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.bl .bl-sharebtn[aria-expanded=true]{color:var(--berry)}@media(hover:hover){.bl .bl-sharebtn:hover{color:var(--berry);background:none}}
-.bl .bl-sharebtn:focus-visible{outline:2px solid var(--berry);outline-offset:3px;border-radius:4px}
-.bl-sharerow{position:absolute;z-index:5;height:44px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;animation:langin .16s ease-out}
-.bl-sharerow::-webkit-scrollbar{display:none}.bl-sharerow[hidden]{display:none}
-.bl-sharerow .share.row{display:flex;align-items:center;width:max-content;height:44px;margin:0;padding:0;border:0}
-.bl-sharerow .share.row .icons{display:flex;flex-wrap:nowrap;gap:0}
-.bl-sharerow .share.row .icons a,.bl-sharerow .share.row .icons button{display:grid;place-items:center;width:var(--w,44px);height:44px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--mute);transform:none}
-.bl-sharerow .share.row .icons [hidden]{display:none}.bl-sharerow .share.row svg{width:17px;height:17px}.bl-sharerow .share.row svg.line{stroke-width:1.6}
-@media(hover:hover){.bl-sharerow .share.row .icons a:hover,.bl-sharerow .share.row .icons button:hover{background:none;color:var(--berry);transform:none}}
-.bl-sharerow .share.row .icons :focus-visible{outline:2px solid var(--berry);outline-offset:-4px}
-.bl-sharerow .share.row .said{display:block;min-height:0;margin:0;padding:0 0 0 6px;font:inherit;color:var(--mute)}.bl-sharerow .share.row .said:empty{display:none}
-/* a very narrow phone: the words take the date's place for a moment */
-.bl-sharerow.over{background:var(--cream)}
-@media(prefers-reduced-motion:reduce){.bl-sharerow{animation:none}}.wx .bl-sharerow{animation:none}
+/* share: a line of quiet icons under the subtitle. The first glyph starts on the text's left edge; a cell is 44px,
+   or narrower where eight and a half of them would not fit (a phone), so all nine stay in one line */
+.bl-line:empty{display:none}
+.bl-share{grid-column:-2/-1;min-width:0;margin:4px 0 -8px;container-type:inline-size}
+.bl-share .share.row{--cell:min(44px,(100cqw - 17px)/8);position:relative;width:max-content;margin:0 0 0 calc((17px - var(--cell))/2 - 2.7px);padding:0;border:0}
+.bl-share .share.row .icons{display:flex;flex-wrap:nowrap;gap:0}
+.bl-share .share.row .icons a,.bl-share .share.row .icons button{display:grid;place-items:center;width:var(--cell);height:44px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--mute);transform:none}
+.bl-share .share.row .icons [hidden]{display:none}.bl-share .share.row svg{width:17px;height:17px}.bl-share .share.row svg.line{stroke-width:1.6}
+@media(hover:hover){.bl-share .share.row .icons a:hover,.bl-share .share.row .icons button:hover{background:none;color:var(--berry);transform:none}}
+.bl-share .share.row .icons :focus-visible{color:var(--berry);outline:2px solid var(--berry);outline-offset:-4px}
+/* "Link copied" floats just above the end of the row, so nothing moves */
+.bl-share .share.row .said{position:absolute;right:0;bottom:calc(100% - 6px);z-index:4;width:max-content;max-width:100%;min-height:0;margin:0;padding:6px 11px;border-radius:14px;background:var(--ink);color:var(--cream);font:400 12px/1.3 Inter,"PingFang SC",sans-serif;overflow-wrap:anywhere;pointer-events:none}
+.bl-share .share.row .said:empty{padding:0}
 .bl .bl-more{margin:28px 0 0;font:400 14px/1 Inter,sans-serif}.bl-more a{display:inline-flex;align-items:center;min-height:44px;color:var(--berry);text-decoration:none}@media(hover:hover){.bl-more a:hover{color:var(--orange)}}
 @media(max-width:700px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
-.bl-shot{grid-row:1}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
+.bl-shot{grid-row:1}.bl-share{grid-column:1/-1;margin-top:8px}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
 .bl-shot .play{left:8px;bottom:8px;width:36px;height:36px}.bl-shot .play::before{content:"";position:absolute;inset:-4px;border-radius:50%}.bl-shot .play svg{width:16px;height:16px}
 .bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
-.bl-line{grid-column:1/-1;gap:12px;padding-top:16px}.bl-listen{column-gap:12px}
+.bl-line{grid-column:1/-1;gap:12px;padding-top:12px}.bl-listen{column-gap:12px}
 }
-/* inside WeChat a page cannot open the share sheet: a row has no Share icon there */
-.wx .bl-share{display:none}.wx .bl-line:not(:has(.bl-listen,.play)){display:none}
+.wx .bl-line:not(:has(.bl-listen,.play)){display:none}
 .bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}
 `;
 
@@ -177,31 +163,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 const MENU_JS = `if(/MicroMessenger/i.test(navigator.userAgent))document.documentElement.classList.add('wx');
 document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.pop[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});
-document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop:not(.langmenu)')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);
-/* /blog: a phone or tablet gets the system's share sheet; elsewhere the icons open right of the share button, or,
-   when the title leaves too little room there, in the date line right of the date */
-(()=>{const all=()=>document.querySelectorAll('.bl-sharebtn[aria-expanded=true]');
-const shut=b=>{b.setAttribute('aria-expanded','false');const r=b.nextElementSibling;r.hidden=true;const s=r.querySelector('.said');if(s)s.textContent=''};
-const place=b=>{const r=b.nextElementSibling,words=b.closest('.bl-words'),W=words.getBoundingClientRect(),i=b.getBoundingClientRect(),edge=W.right+13;
- r.style.left=r.style.top='0';r.style.width='max-content';r.style.removeProperty('--w');r.classList.remove('over');
- let x=i.right+3,y=i.top+i.height/2;
- if(x+r.firstElementChild.offsetWidth>edge||matchMedia('(hover:none) and (pointer:coarse)').matches){const d=document.createRange();d.selectNodeContents(words.querySelector('.bl-date'));const q=d.getBoundingClientRect();x=q.right+4;y=q.top+q.height/2}
- /* a few pixels short: slightly narrower icons rather than a clipped last one */
- const n=r.querySelectorAll('.icons>:not([hidden])').length,w=Math.floor((edge-x)/n);if(w<44&&w>=40)r.style.setProperty('--w',w+'px');
- r.style.left=x-W.left+'px';r.style.top=y-22-W.top+'px';r.style.width=Math.min(r.firstElementChild.offsetWidth,edge-x)+'px';r.scrollLeft=0};
-/* "Link copied" comes at the end of the row: bring it into view, and put the row back once it has gone */
-const copied=(b,r)=>setTimeout(()=>{const s=r.querySelector('.said');if(r.hidden||!s.textContent)return;const W=b.closest('.bl-words').getBoundingClientRect(),edge=W.right+13,x=r.getBoundingClientRect().left;
- if(s.offsetWidth>edge-x){r.classList.add('over');r.style.left=edge-13-s.offsetWidth-W.left+'px';r.style.width=s.offsetWidth+'px'}else r.style.width=Math.min(r.firstElementChild.offsetWidth,edge-x)+'px';
- r.scrollLeft=r.scrollWidth;clearTimeout(r.back);r.back=setTimeout(()=>{if(!r.hidden)place(b)},4100)},80);
-const open=b=>{b.setAttribute('aria-expanded','true');b.nextElementSibling.hidden=false;place(b)};
-document.addEventListener('click',e=>{const b=e.target.closest?.('.bl-sharebtn'),inside=e.target.closest?.('.bl-sharerow');
- all().forEach(o=>{if(o!==b&&o.nextElementSibling!==inside)shut(o)});
- if(inside&&e.target.closest('[data-do=copy]'))copied(inside.previousElementSibling,inside);
- if(!b)return;if(b.getAttribute('aria-expanded')==='true')return shut(b);
- const d=b.nextElementSibling.firstElementChild.dataset;
- if(navigator.share&&matchMedia('(hover:none) and (pointer:coarse)').matches)navigator.share({title:d.title,url:d.url}).catch(x=>{if(x.name!=='AbortError')open(b)});else open(b)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')all().forEach(b=>{shut(b);b.focus()})});
-addEventListener('resize',()=>all().forEach(place));})();`;
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop:not(.langmenu)')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
 
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
 

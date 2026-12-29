@@ -261,13 +261,13 @@ function shareBox(url, title, zh, menu) {
     : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ' };
   /* the menu shows each name beside its icon */
   const NAMES = { linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', reddit: 'Reddit', threads: 'Threads', bluesky: 'Bluesky', email: zh ? '邮件' : 'Email', copy: L.copy, more: zh ? '更多' : 'More' };
-  /* 'row' is the line of bare icons on /blog; it sits inside a heading, so it is made of spans */
-  const row = menu === 'row', tag = row ? 'span' : 'div';
-  /* in the row, More is three dots: its usual icon is the Share button that opens the row */
+  /* 'row' is the line of bare icons on /blog */
+  const row = menu === 'row';
+  /* in the row, More is three dots, which read better than the Share arrow among bare icons */
   const inside = icon => (row && icon === 'more' ? fill('M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M19 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4') : ICONS[icon]) + (menu && !row ? `<span>${NAMES[icon]}</span>` : '');
   const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${inside(icon)}</a>`;
   const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${inside(icon)}</button>`;
-  return `<${tag} class="share${row ? ' row' : menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}">${row ? '' : `<p class="cap">${L.head}</p>`}<${tag} class="icons">${[
+  return `<div class="share${row ? ' row' : menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}">${row ? '' : `<p class="cap">${L.head}</p>`}<div class="icons">${[
     a('linkedin', L.to('LinkedIn'), `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
     a('x', L.to('X'), `https://x.com/intent/tweet?text=${t}&url=${u}`),
     a('facebook', L.to('Facebook'), `https://www.facebook.com/sharer/sharer.php?u=${u}`),
@@ -276,7 +276,7 @@ function shareBox(url, title, zh, menu) {
     a('bluesky', L.to('Bluesky'), `https://bsky.app/intent/compose?text=${tu}`),
     a('email', L.email, `mailto:?subject=${t}&body=${encodeURIComponent(`${title}\n\n${url}`)}`, false),
     button('copy', L.copy), button('more', L.more),
-  ].join('')}</${tag}><span class="said" role="status"></span></${tag}>`;
+  ].join('')}</div><span class="said" role="status"></span></div>`;
 }
 /* wires every share box on the page that is not wired yet */
 const SHARE_JS = `<script>
