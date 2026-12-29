@@ -11,9 +11,10 @@ const WAIT = `<script>(()=>{try{localStorage.removeItem('book:mode')}catch{}cons
 
 const CSS = `
 .bktop :focus-visible,.bkfoot :focus-visible,.bktoc :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
-.bktop,.bkfoot,.bktoc,.bkedge,.bksaid,.bkart{display:none}
+.bktop,.bkfoot,.bktoc,.bkedge,.bksaid{display:none}
 /* the end of a post: a hairline and one quiet row of share icons; the way back is at the top */
 .post>p.backtop{margin:0 0 18px;font:400 .9rem/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif}html.bk .post>p.backtop{display:none}
+.post>p.credit{margin:14px 0 0;font:400 .76rem/1.55 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute);text-align:left}
 .post>.share{--tap:40px;position:relative;margin:28px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}
 .post .share .cap{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .post .sharepanel .share .cap{position:static;width:auto;height:auto;clip-path:none}
@@ -49,31 +50,13 @@ html.bk .post figcaption{font-size:.84rem;line-height:1.5;break-before:avoid;tex
 html.bk .post iframe{max-height:calc(var(--bk-h) * .6);break-inside:avoid}
 html.bk .post pre{white-space:pre-wrap}
 
-/* ---- the opening: the picture fills the left page (the upper part on a phone), the title page faces it ---- */
-html.bk.bk-art main.post::before{content:"";display:block;height:var(--bk-skip)}
-html.bk.bk-art.bk-two main.post::before{height:100%;break-after:column;-webkit-column-break-after:always}
-html.bk .post .bk-cover{display:block;position:absolute;left:0;top:var(--bk-head);width:100%;height:var(--bk-art);margin:0;background:#000}
-html.bk.bk-two .post .bk-cover{top:0;width:var(--bk-unit);height:100%}
-html.bk .post .bk-cover img{display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0;object-fit:cover}
-html.bk .post .bk-cover figcaption{position:absolute;top:calc(100% + 8px);left:var(--bk-side);width:var(--bk-cw);margin:0;background:transparent;font-size:.74rem;line-height:1.45;text-wrap:pretty}
-html.bk.bk-two .post .bk-cover figcaption{top:auto;bottom:var(--bk-base);left:calc(var(--bk-unit) + var(--bk-side))}
-html.bk .post .arthead{margin:0;padding:0;break-inside:avoid}
-html.bk .post .arthead.bk-title{margin-top:var(--bk-mid)}
+/* ---- the head of the article, at the top of the first page like the start of a chapter ---- */
+html.bk .post .arthead{margin:0 0 1.5em;padding:0 0 1.2em;border-bottom:1px solid var(--line);break-inside:avoid;break-after:avoid}
 html.bk .post .arttop{min-height:0}
-html.bk .post .arthead h1{font-size:var(--bk-h1);margin-top:14px;break-after:avoid;hyphens:manual}
-html.bk .post .arthead h1 .rest{margin-top:.25em;font-size:.47em}
-html.bk .post:lang(zh) .arthead h1{font-size:var(--bk-h1)}
-html.bk .post:lang(zh) .arthead h1 .rest{font-size:.66em}
-html.bk .post .arthead .dek{margin-top:var(--bk-air);font-size:clamp(1.02rem,.5rem + 1.3vh,1.27rem);hyphens:manual}
-html.bk .post .arthead .actions{margin-top:var(--bk-air)}
-html.bk .post .arthead .actions .sharepanel{top:auto;bottom:calc(100% + 6px)}
-/* a short window (a small phone, or the player open): the title page is set tighter */
-html.bk.bk-tight .post .arthead h1{margin-top:6px;font-size:calc(var(--bk-h1) * .84)}
-html.bk.bk-tight .post:lang(en) .arthead h1 .rest{font-size:max(1rem,.5em)}
-html.bk.bk-tight .post .arthead .dek{margin-top:10px;font-size:.98rem;line-height:1.45}
-html.bk.bk-tight .post .arthead .actions{margin-top:8px}
-html.bk.bk-tight .post .arthead .play{width:48px;height:48px}
-html.bk.bk-tight .post .bk-cover figcaption{font-size:.66rem;line-height:1.35}
+html.bk .post .arthead h1{margin:10px 0 0;font-size:2.1rem;line-height:1.15;hyphens:manual}
+html.bk .post .arthead h1 .rest{margin-top:8px;font-size:1.25rem;line-height:1.35}
+html.bk .post:lang(zh) .arthead h1{font-size:1.75rem;line-height:1.4}
+html.bk .post:lang(zh) .arthead h1 .rest{margin-top:6px;font-size:1.1rem;line-height:1.6}
 html.bk .post .tags:empty{display:none}
 html.bk .post>.share{break-inside:avoid;break-before:avoid}
 html.bk .post figure.bk-last{margin-bottom:0}
@@ -83,7 +66,6 @@ html.bk .bksaid{display:block;position:fixed;width:1px;height:1px;overflow:hidde
 html.bk .bktop,html.bk .bkfoot{display:flex;position:fixed;z-index:19;left:var(--bk-from,0px);right:0;align-items:center;justify-content:space-between;gap:8px;font:400 .84rem/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute);padding:0 calc(var(--bk-side) - 12px)}
 html.bk .bktop{top:0;height:var(--bk-head);padding-top:env(safe-area-inset-top)}
 html.bk .bkfoot{bottom:var(--bk-dock,0px);height:var(--bk-base)}
-html.bk.bk-art:not(.bk-two) .bktop{background:#f7f6f3}
 .bkback{display:inline-flex;align-items:center;height:44px;padding:0 12px;color:var(--berry);white-space:nowrap}
 .bkright{display:flex;align-items:center;gap:12px;margin-right:8px}
 .bktop .sharepanel{z-index:30}
@@ -122,6 +104,9 @@ html.bk .bkfade{animation:bk-fade .2s ease-out}
 }
 @media screen and (max-width:600px){
 .bkright{gap:2px;margin-right:0}
+html.bk .post .arthead{margin-bottom:1.2em;padding-bottom:1em}
+html.bk .post .arthead h1{font-size:1.65rem}html.bk .post .arthead h1 .rest{font-size:1.08rem}
+html.bk .post:lang(zh) .arthead h1{font-size:1.45rem}html.bk .post:lang(zh) .arthead h1 .rest{font-size:1rem}
 html.bk .bktop,html.bk .bkfoot{padding:0 calc(var(--bk-side) - 12px);font-size:.8rem}
 html.bk .post:lang(en){font-size:1.13rem;line-height:1.55}
 }
@@ -144,7 +129,6 @@ function book() {
   /* everything the article is made of, in order; the same list in both languages */
   const blocks = [...main.children].filter(e => !/^(SCRIPT|STYLE)$/.test(e.tagName));
   const heads = blocks.filter(e => e.tagName === 'H2' && e.id);
-  const isHeader = e => e.matches('.arthead, img.cover, .backtop');
 
   /* ---------- controls ---------- */
   const language = main.querySelector('.langmenu');
@@ -166,35 +150,12 @@ function book() {
   if (!heads.length) contents.style.visibility = 'hidden';
   main.after(top, toc, bar, said);
   document.body.append(edge);
-  if (zh) main.querySelectorAll(':scope > p:not(.tags)').forEach(p => { if (p.textContent.length > 30 && !/[A-Za-z][A-Za-z'’.-]* +[A-Za-z]/.test(p.textContent)) p.classList.add('bk-just'); });
-
-  /* ---------- the opening picture ---------- */
-  let art = null;
-  /* is the cover the same picture as the article's first one? compare them small */
-  const look = img => {
-    const c = el('canvas'); c.width = c.height = 16;
-    const g = c.getContext('2d', { willReadFrequently: true }), s = Math.min(img.naturalWidth, img.naturalHeight);
-    g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 16, 16);
-    return g.getImageData(0, 0, 16, 16).data;
-  };
-  const alike = (a, b) => { try { const x = look(a), y = look(b); return x.reduce((n, v, i) => n + Math.abs(v - y[i]), 0) / x.length < 14; } catch { return false; } };
-  function findArt() {
-    const cover = main.querySelector(':scope > img.cover');
-    const first = blocks.find(e => !isHeader(e)), figure = first?.tagName === 'FIGURE' && first.querySelector('img') ? first : null;
-    if (figure && (!cover || alike(cover, figure.querySelector('img')))) art = figure;
-    else if (cover) {
-      art = el('figure', 'bkart');
-      const img = el('img', '', { alt: cover.alt }); img.src = cover.src;
-      art.append(img); main.prepend(art);
-    }
-    art?.classList.add('bk-cover');
-  }
+  if (zh) main.querySelectorAll(':scope > p:not(.tags):not(.credit)').forEach(p => { if (p.textContent.length > 30 && !/[A-Za-z][A-Za-z'’.-]* +[A-Za-z]/.test(p.textContent)) p.classList.add('bk-just'); });
 
   /* ---------- where things are ---------- */
   let on = false, per = 1, pages = 1, spread = 0, stride = 1, unit = 1, side = 0, at = { b: 0, f: 0 };
   const spreads = () => Math.max(1, Math.ceil(pages / per));
   const rects = e => {
-    if (e === art) return [];
     if (/^(P|H1|H2|H3|UL|OL|BLOCKQUOTE|PRE)$/.test(e.tagName) && e.textContent.trim()) {
       const r = document.createRange(); r.selectNodeContents(e);
       const list = [...r.getClientRects()].filter(x => x.width > 0 && x.height > 0);
@@ -250,8 +211,8 @@ function book() {
   function dockHeight() { const p = document.getElementById('player'); return p && !p.hidden ? p.offsetHeight : 0; }
   /* undo what a layout put on the article itself */
   function reset() {
-    main.querySelectorAll('.bk-break,.bk-title,.bk-last').forEach(e => e.classList.remove('bk-break', 'bk-title', 'bk-last'));
-    if (shareBox) shareBox.style.width = '';
+    main.querySelectorAll('.bk-break,.bk-last').forEach(e => e.classList.remove('bk-break', 'bk-last'));
+    for (const e of main.querySelectorAll(':scope > .share, :scope > .credit, :scope > p.small')) e.style.width = '';
     main.querySelectorAll('img').forEach(i => { i.style.maxHeight = ''; });
     main.querySelectorAll('figcaption').forEach(c => c.removeAttribute('style'));
   }
@@ -261,7 +222,6 @@ function book() {
     const vw = root.clientWidth, vh = stable(), small = vw < 600, dock = dockHeight(), view = vh - dock;
     per = vw >= 1100 && vw > vh ? 2 : 1;
     root.classList.toggle('bk-two', per === 2);
-    root.classList.toggle('bk-art', !!art);
     stride = vw; unit = vw / per;
     const cw = Math.floor(per === 2 ? Math.min(552, unit - 2 * Math.max(56, unit * .11)) : Math.min(600, vw - 2 * (small ? 22 : 56)));
     side = (unit - cw) / 2;
@@ -270,35 +230,15 @@ function book() {
     set('--bk-dock', dock + 'px'); set('--bk-view', view + 'px'); set('--bk-n', per); set('--bk-h', h + 'px');
     set('--bk-head', headH + 'px'); set('--bk-base', base + 'px'); set('--bk-side', side + 'px'); set('--bk-gap', side * 2 + 'px');
     set('--bk-unit', unit + 'px'); set('--bk-cw', cw + 'px');
-    set('--bk-air', Math.round(Math.min(30, Math.max(12, h * .036))) + 'px');
-    set('--bk-h1', (zh ? Math.min(46, Math.max(28, cw * (small ? .087 : .082))) : Math.min(58, Math.max(32, cw * (small ? .11 : .104), 0), Math.max(32, h * .1))) + 'px');
-    set('--bk-mid', '0px'); set('--bk-art', Math.round(view * .4) + 'px'); set('--bk-skip', '0px');
-
     /* start afresh, then place the forced breaks one at a time (each moves what follows) */
     reset();
     spacer.remove();
     main.scrollLeft = 0;
     /* a picture and its caption always fit on one page, the caption as wide as the picture */
-    main.querySelectorAll('figure').forEach(f => { if (f !== art) fit(f, h); });
-    /* the title page: date, title, standfirst, play and share; the text begins on the next page */
-    const body = blocks.findIndex(e => e !== art && !isHeader(e));
-    const title = blocks.slice(0, body < 0 ? blocks.length : body).filter(e => e !== art && e.getClientRects().length && e.getBoundingClientRect().height);
-    const caption = art?.querySelector('figcaption'), capHeight = () => caption ? caption.offsetHeight + 16 : 0;
-    const tall = () => title.length ? title.at(-1).getBoundingClientRect().bottom - title[0].getBoundingClientRect().top : 0;
-    if (body > 0) blocks[body].classList.add('bk-break');
-    const least = Math.max(100, view * .17), room = () => h - capHeight() - tall() - (per === 1 && art ? least + 26 : 0);
-    root.classList.remove('bk-tight');
-    if (title.length && (room() < 0 || per === 1 && art && h - capHeight() - tall() - 26 < view * (vw > vh ? .38 : .24))) root.classList.add('bk-tight');
-    const capH = capHeight(), titleH = tall(), fits = room() >= 0;
-    if (title.length) title[0].classList.add('bk-title');
-    if (per === 1 && art) {
-      /* the picture takes what the title leaves; if that is too little, it has the first page to itself */
-      const picture = Math.round(!title.length ? view * .4 : fits ? Math.min(view * .5, h - titleH - capH - 26) : Math.max(80, h - capH - 14));
-      set('--bk-art', picture + 'px'); set('--bk-skip', picture + capH + 14 + 'px');
-    } else if (title.length) set('--bk-mid', Math.max(0, (h - capH - titleH) * (per === 2 ? .42 : .35)) + 'px');
+    main.querySelectorAll('figure').forEach(f => fit(f, h));
     /* a picture that just misses the rest of a page shrinks into it, rather than leaving a hole */
     blocks.forEach((f, i) => {
-      if (f === art || f.tagName !== 'FIGURE' || !i) return;
+      if (f.tagName !== 'FIGURE' || !i) return;
       const prior = blocks[i - 1], c = lastColumn(prior);
       if (c === null || firstColumn(f) === c) return;
       const floor = main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).paddingTop) + h;
@@ -311,7 +251,7 @@ function book() {
     /* no heading left behind at the foot of a page */
     for (let i = 0; i < blocks.length - 1; i++) {
       const e = blocks[i];
-      if (!/^H[23]$/.test(e.tagName) || blocks[i + 1] === art) continue;
+      if (!/^H[23]$/.test(e.tagName)) continue;
       if (lastColumn(e) !== firstColumn(blocks[i + 1])) e.classList.add('bk-break');
     }
     closing(h);
@@ -354,17 +294,17 @@ function book() {
   function closing(h) {
     if (tail < 1) return;
     let from = tail;
-    while (from > 0 && blocks[from - 1].matches('.tags')) from--;
+    while (from > 0 && blocks[from - 1].matches('.tags, .credit, p.small')) from--;
     let k = from - 1;
     while (k > 0 && firstColumn(blocks[k]) === null) k--;
-    const last = blocks[k], picture = last.tagName === 'FIGURE' && last !== art ? last.querySelector('img') : null;
+    const last = blocks[k], picture = last.tagName === 'FIGURE' ? last.querySelector('img') : null;
     /* the narrowest the row can be: six icons */
     const tap = () => parseFloat(shareBox && getComputedStyle(shareBox).getPropertyValue('--tap')) || 40, need = () => 6 * tap() - (tap() - 18);
     const rest = () => blocks.slice(from).filter(e => e.getClientRects().length);
     const under = () => { const c = lastColumn(last); return rest().every(e => [...e.getClientRects()].every(r => column(r) === c)); };
     const align = () => {
       const width = picture ? Math.max(need(), picture.getBoundingClientRect().width) + 'px' : '';
-      if (shareBox) shareBox.style.width = width;
+      for (const e of blocks.slice(from)) if (e.matches('.share, .credit, p.small')) e.style.width = width;
       const caption = last.querySelector?.('figcaption'); if (picture && caption) caption.style.marginLeft = caption.style.marginRight = '0';
       trim();
     };
@@ -399,8 +339,6 @@ function book() {
     main.scrollTop = 0; main.scrollLeft = spread * stride;
     count.textContent = `${spread + 1} / ${spreads()}`;
     fill.style.width = (spread + 1) / spreads() * 100 + '%';
-    /* beside the full-page picture the two lines keep to the right-hand page */
-    set('--bk-from', art && per === 2 && !spread ? unit + 'px' : '0px');
     prev.disabled = !spread; next.disabled = spread >= spreads() - 1;
     /* a control that just became disabled must not drop the keyboard focus */
     if (document.activeElement === document.body && (prev.disabled || next.disabled) && lastUsed) (prev.disabled ? next : prev).focus({ preventScroll: true });
@@ -412,7 +350,7 @@ function book() {
   let lastUsed = null, turning = null, soft = null, aim = 0;
   function settled(section) {
     at = section ? { b: blocks.indexOf(section), f: 0 } : anchorOf(spread);
-    store.set(KEY, JSON.stringify(at));
+    store.set(KEY, JSON.stringify({ ...at, v: 2 }));
     history.replaceState(history.state, '', location.pathname + location.search + (section ? '#' + section.id : ''));
     said.textContent = T.page(spread + 1, spreads());
   }
@@ -546,7 +484,7 @@ function book() {
     settle = setTimeout(() => {
       if (!on || touch?.drag || tween || Math.abs(main.scrollLeft - spread * stride) < 2 && !main.scrollTop) return;
       const s = Math.floor((main.scrollLeft + stride / 2) / stride);
-      show(s); at = anchorOf(spread); store.set(KEY, JSON.stringify(at));
+      show(s); at = anchorOf(spread); store.set(KEY, JSON.stringify({ ...at, v: 2 }));
     }, 60);
   });
   main.addEventListener('focusin', e => {
@@ -556,7 +494,7 @@ function book() {
   });
 
   /* the other language opens at the same place */
-  (language || main).querySelectorAll('.langmenu a, .lang a').forEach(a => a.addEventListener('click', () => store.set(KEY, JSON.stringify(at))));
+  (language || main).querySelectorAll('.langmenu a, .lang a').forEach(a => a.addEventListener('click', () => store.set(KEY, JSON.stringify({ ...at, v: 2 }))));
 
   let again, lastW = root.clientWidth, lastH = stable();
   const relayout = () => { clearTimeout(again); again = setTimeout(layout, 120); };
@@ -584,7 +522,14 @@ function book() {
   /* ---------- start ---------- */
   async function start() {
     const linked = heads.find(x => '#' + x.id === location.hash);
-    try { const s = JSON.parse(store.get(KEY)); if (s && s.b >= 0 && s.f >= 0) at = s; } catch {}
+    try {
+      const s = JSON.parse(store.get(KEY));
+      if (s && s.b >= 0 && s.f >= 0) {
+        /* a place saved when the article still opened with its picture: count without the blocks taken away */
+        const cut = Number(main.querySelector(':scope > .backtop')?.dataset.cut) || 0, k = blocks.findIndex(e => e.matches('.arthead')) + 1;
+        at = s.v === 2 || s.b < k ? s : s.b >= k + cut ? { b: s.b - cut, f: s.f } : { b: 0, f: 0 };
+      }
+    } catch {}
     if (linked) at = { b: blocks.indexOf(linked), f: 0 };
     const images = [...main.querySelectorAll('img')];
     images.forEach(i => { i.loading = 'eager'; });
@@ -593,7 +538,6 @@ function book() {
       new Promise(r => setTimeout(r, 3500)),
     ]);
     await ready();
-    findArt();
     on = true;
     root.classList.add('bk');
     layout();

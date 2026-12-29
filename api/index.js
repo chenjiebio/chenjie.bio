@@ -114,6 +114,18 @@ const enTitle = t => { const m = /^(.+?): (.+)$/.exec(t); return m ? `<span clas
 /* headings break by phrase, and a paragraph never ends on a line of one to three characters */
 const zhBody = html => html.replace(/<h([23])>([^<]*)<\/h\1>/g, (_, n, t) => `<h${n}>${phrases(t)}</h${n}>`)
   .replace(/(?:[\u4e00-\u9fff][，、：；]?){3}[\u4e00-\u9fff][。？！”]*(?=<\/p>)/g, '<span class="nw">$&</span>');
+/* An article often opens with the picture that is its cover on /blog. Whoever opens it from there has just seen it,
+   so the page starts with the words and the picture's caption goes to the credits at the end. */
+function opening(e, html, zh) {
+  const m = /^\s*<figure>\s*<img[^>]*?\ssrc="([^"]*)"[^>]*>\s*(?:<figcaption>([\s\S]*?)<\/figcaption>)?\s*<\/figure>/.exec(html);
+  const figure = m && (!e.cover || e.cover === m[1]);
+  return {
+    html: figure ? html.slice(m[0].length) : html,
+    credit: figure && m[2] ? `<p class="credit">${zh ? '封面：' : 'Cover: '}${m[2]}</p>` : '',
+    /* how many blocks were taken from the top, for places saved before */
+    cut: (figure ? 1 : 0) + (e.cover ? 1 : 0),
+  };
+}
 async function bilingualPage(req, res, e) {
   const id = e.id, asked = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
   /* every address that shows a version names it, so links can be shared and Back returns to what was on screen */
@@ -126,8 +138,10 @@ async function bilingualPage(req, res, e) {
   const v = asked === 'en' ? e : e.zh, L = LANGS[asked], url = `https://chenjie.bio/blog/${id}?lang=`;
   const links = Object.entries(LANGS).filter(([k]) => k === 'en' || e[k]).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog/${id}?lang=${k}`, current: k === asked }));
   const head = await articleHead(e, v, asked, L.date(e.date), links);
-  const body = `<p class="backtop"><a href="/blog">${L.back}</a></p>${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
-${asked === 'zh' ? zhBody(v.html) : v.html}
+  const o = opening(e, v.html, asked === 'zh');
+  const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">${L.back}</a></p>${head}
+${asked === 'zh' ? zhBody(o.html) : o.html}
+${o.credit}
 <p class="tags">${tagLinks(e)}</p>
 ${shareRow(url + asked, v.title, asked === 'zh')}`;
   const meta = `${await previewTags(e, v, url + asked, asked === 'zh')}
@@ -249,7 +263,7 @@ function cardData(e, asked, index) {
     excerpt: v.sub || unesc(plain(v.html)).slice(0, 220), cover: listen.cover(e.id, lang, v.title), audio: index[`${e.id}-${lang}`] };
 }
 const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
-/* the head of an article: date (and language), title, standfirst, one quiet line of actions; then the player if needed */
+/* the head of an article: date (and language) and title; with audio, the small player, which moves to the foot of the page */
 async function articleHead(e, v, lang, date, links) {
   const p = cardData(e, lang, await listen.audioIndex(file)), zh = lang === 'zh';
   return `<header class="arthead"><div class="arttop"><p class="cap">${date}</p>${links ? listen.langMenu(lang, links) : ''}</div>
@@ -288,7 +302,8 @@ async function blog(req, res) {
     if (e.zh) return await bilingualPage(req, res, e);
     const url = `${SITE}/blog/${e.id}`, zh = isZh(e);
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
-    return res.send(page(e.title, asBook(`<p class="backtop"><a href="/blog">← Blog</a></p>${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`), 'post', false, { code: zh ? 'zh-CN' : 'en', meta }));
+    const o = opening(e, e.html, zh);
+    return res.send(page(e.title, asBook(`<p class="backtop" data-cut="${o.cut}"><a href="/blog">← Blog</a></p>${head}\n${o.html}\n${o.credit}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`), 'post', false, { code: zh ? 'zh-CN' : 'en', meta }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';
@@ -299,13 +314,9 @@ async function blog(req, res) {
   const home = !tag && !notes;
   let body = home ? '<h1 class="sr">Blog</h1>' : `<h2>${esc(title)}</h2>${tag ? '<p><a href="/blog">← Blog</a></p>' : ''}`;
   if (!tag && !notes && items.length) {
-    /* the list follows the visitor's choice of language, made with the Language button */
-    const chosen = Object.hasOwn(LANGS, req.query.lang) ? req.query.lang : '';
-    if (chosen) res.setHeader('Set-Cookie', `lang=${chosen}; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
-    const lang = chosen || /(?:^|;\s*)lang=(en|zh)\b/.exec(req.headers.cookie || '')?.[1] || 'en';
-    const index = await listen.audioIndex(file), posts = items.map(i => cardData(i.e, lang, index));
-    const links = Object.entries(LANGS).filter(([k]) => k === 'en' || items.some(i => i.e[k])).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog?lang=${k}`, current: k === lang }));
-    body += listen.blogList(posts, menuFor, links.length > 1 ? listen.langMenu(lang, links) : '')
+    /* the list is in English; the choice of language is made inside an article */
+    const index = await listen.audioIndex(file), posts = items.map(i => cardData(i.e, 'en', index));
+    body += listen.blogList(posts, menuFor)
       + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.listenAssets() : ''}`;
   } else body += years(items, true);
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';

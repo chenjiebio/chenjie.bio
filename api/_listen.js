@@ -67,23 +67,23 @@ const titles = (p, tag) => `<p class="bl-date">${p.date}</p>
 <${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}${p.rest ? '<span class="vh">:</span>' : ''}</a></${tag}>
 ${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}`;
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
-const feature = (p, box, language) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
+const feature = (p, box) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
 ${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:960px) 100vw, max(62vw, calc(150vh - 190px))')}${playButton(p)}</div>` : ''}
 <div class="bl-words">${titles(p, 'h3')}
 <div class="bl-foot">${p.audio ? `${p.cover ? '' : playButton(p)}${listenBlock(p)}` : ''}
-<div class="bl-line"><span class="bl-tools">${language}${shareMenu(p, box)}</span></div></div></div></article>`;
+<div class="bl-line"><span class="bl-tools">${shareMenu(p, box)}</span></div></div></div></article>`;
 const row = (p, box) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
 ${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:600px) 112px, 220px')}${playButton(p)}</div>` : ''}
 <div class="bl-words">${titles(p, 'h4')}
 <div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? `<span class="bl-len" aria-hidden="true">${listenWords(p)}</span>` : ''}<span class="bl-tools">${shareMenu(p, box)}</span></div></div></article>`;
 /* the newest post large, the others below it in small rows under their year */
-export function blogList([first, ...rest], box, language) {
+export function blogList([first, ...rest], box) {
   const years = [...new Set(rest.map(p => p.year))];
-  return `<div class="bl">${feature(first, box(first), language)}${years.map(y => `<section class="bl-older"><p class="bl-year">${y}</p>${rest.filter(p => p.year === y).map(p => row(p, box(p))).join('')}</section>`).join('')}</div>`;
+  return `<div class="bl">${feature(first, box(first))}${years.map(y => `<section class="bl-older"><p class="bl-year">${y}</p>${rest.filter(p => p.year === y).map(p => row(p, box(p))).join('')}</section>`).join('')}</div>`;
 }
 
-/* the line under an article's standfirst: share; with audio, also the small player (mini() puts it in its place) */
-export const actions = (p, box) => `<div class="actions">${shareMenu(p, box)}</div>${p.audio ? miniPlayer(p) : ''}`;
+/* an article's player, if it has audio (mini() puts it in its place); sharing is at the end of the article */
+export const actions = p => p.audio ? miniPlayer(p) : '';
 
 const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:64px;margin:0;padding:0;border:0;border-radius:50%;background:var(--berry);color:#fff;cursor:pointer;transition:background .2s}
 .play svg{width:26px;height:26px;fill:currentColor}.play .i-pause,.play.on .i-play{display:none}.play.on .i-pause{display:block}
