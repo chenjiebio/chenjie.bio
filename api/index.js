@@ -245,14 +245,14 @@ const SHARE_CSS = `.share{margin:44px 0 28px;padding-top:22px;border-top:1px sol
 @media(max-width:560px){.share .icons{display:grid;grid-template-columns:repeat(5,44px);gap:12px}}`;
 function shareBox(url, title, zh, menu) {
   const u = encodeURIComponent(url), t = encodeURIComponent(title), tu = encodeURIComponent(`${title} ${url}`);
-  const L = zh ? { head: '分享', to: n => `分享到 ${n}`, email: '用邮件分享', copy: '复制链接', more: '更多分享方式', done: '链接已复制', fail: '无法复制，链接是：' }
-    : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ' };
+  const L = zh ? { head: '分享', to: n => `分享到 ${n}`, email: '用邮件分享', copy: '复制链接', more: '更多分享方式', done: '链接已复制', fail: '无法复制，链接是：', wx: '点右上角 ···，发送给朋友或分享到朋友圈', wxOpen: '打开这篇文章后，点右上角 ··· 分享' }
+    : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ', wx: 'Tap ··· at the top right to send or post it', wxOpen: 'Open the article, then tap ··· at the top right' };
   /* the menu shows each name beside its icon */
   const NAMES = { linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', reddit: 'Reddit', threads: 'Threads', bluesky: 'Bluesky', email: zh ? '邮件' : 'Email', copy: L.copy, more: zh ? '更多' : 'More' };
   const inside = icon => ICONS[icon] + (menu ? `<span>${NAMES[icon]}</span>` : '');
   const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${inside(icon)}</a>`;
   const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${inside(icon)}</button>`;
-  return `<div class="share${menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}"><p class="cap">${L.head}</p><div class="icons">${[
+  return `<div class="share${menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}" data-wx="${L.wx}" data-wx-open="${L.wxOpen}"><p class="cap">${L.head}</p><div class="icons">${[
     a('linkedin', L.to('LinkedIn'), `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
     a('x', L.to('X'), `https://x.com/intent/tweet?text=${t}&url=${u}`),
     a('facebook', L.to('Facebook'), `https://www.facebook.com/sharer/sharer.php?u=${u}`),
@@ -267,12 +267,15 @@ function shareBox(url, title, zh, menu) {
 const SHARE_JS = `<script>
 document.querySelectorAll('.share:not([data-wired])').forEach(box=>{box.dataset.wired=1;const said=box.querySelector('[role=status]'),url=box.dataset.url;let timer;
  const copy=box.querySelector('[data-do=copy]'),more=box.querySelector('[data-do=more]');
- copy.hidden=false;more.hidden=!navigator.share;
+ /* inside WeChat the system share sheet's Send to Chat and Moments do nothing: point to WeChat's own menu instead */
+ const wx=/MicroMessenger/i.test(navigator.userAgent);
+ copy.hidden=false;more.hidden=!wx&&!navigator.share;
  const say=t=>{clearTimeout(timer);said.textContent=t};
  const old=()=>{const a=document.createElement('textarea');a.value=url;a.readOnly=true;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();copy.focus();return ok};
  copy.addEventListener('click',async()=>{say('');let ok=true;try{await navigator.clipboard.writeText(url)}catch{ok=old()}
   say(ok?box.dataset.done:box.dataset.fail+url);if(ok)timer=setTimeout(()=>say(''),4000)});
- more.addEventListener('click',()=>navigator.share({title:box.dataset.title,url}).catch(()=>{}));
+ more.addEventListener('click',()=>{if(!wx)return navigator.share({title:box.dataset.title,url}).catch(()=>{});
+  clearTimeout(timer);say(new URL(url,location.href).pathname===location.pathname?box.dataset.wx:box.dataset.wxOpen)});
 });
 </script>`;
 const shareRow = (url, title, zh) => `<style>${SHARE_CSS}</style>
