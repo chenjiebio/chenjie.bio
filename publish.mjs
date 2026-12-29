@@ -2,6 +2,7 @@
    bilingual.mjs, changes nothing a reader sees until this has run (audio.mjs runs it by itself).
      node publish.mjs              writes content/, commits it, deploys, pushes
      node publish.mjs --dry-run    only says what would change
+     node publish.mjs --check      only reads content/ and lists paragraphs an editor may want to look at
      node publish.mjs --no-deploy  writes content/ and stops
      node publish.mjs --prune      also removes posts that no longer exist in the store (deleted in /write)
    Only published entries, their pictures and their audio are copied: never drafts, scheduled posts, subscribers or
@@ -15,9 +16,31 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const flags = process.argv.slice(2), has = f => flags.includes(f);
-const unknown = flags.filter(f => !['--dry-run', '--no-deploy', '--prune'].includes(f));
+const unknown = flags.filter(f => !['--dry-run', '--no-deploy', '--prune', '--check'].includes(f));
 if (unknown.length) { console.error(`Unknown option ${unknown.join(' ')}`); process.exit(1); }
 if (!existsSync('api/index.js')) { console.error('Run this in the site folder.'); process.exit(1); }
+
+/* Warnings only, nothing is changed: stray one-line paragraphs, very long ones, and places where the two languages
+   do not have the same paragraphs, headings and pictures in the same order */
+function review(e) {
+  const blocks = html => [...html.matchAll(/<(p|h2|h3|figure|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/g)].map(([, tag, inner]) => ({ tag, text: inner.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim() }));
+  const say = (what, text) => console.log(`check   ${e.id}: ${what}\n        ${text}`);
+  const versions = [e, e.zh].filter(Boolean).map(v => blocks(v.html));
+  for (const list of versions) for (const { tag, text } of list) {
+    if (tag !== 'p' || !text) continue;
+    const han = (text.match(/[\u4e00-\u9fff]/g) || []).length, zh = han > text.length * 0.3, size = zh ? han : text.split(/\s+/).length;
+    const sentences = text.match(zh ? /[。！？]+[”’」』）]*/g : /[.!?]+["'”’)]*(?=\s|$)/g)?.length || 0;
+    if (sentences <= 1 && size < (zh ? 40 : 20)) say('a short paragraph of one sentence', text);
+    if (size > (zh ? 300 : 170)) say(`a long paragraph (${size} ${zh ? 'characters' : 'words'})`, text);
+  }
+  if (versions.length < 2) return;
+  const [en, zh] = versions, at = Array.from({ length: Math.max(en.length, zh.length) }, (_, i) => i).find(i => en[i]?.tag !== zh[i]?.tag);
+  if (at !== undefined) say(`the languages differ from block ${at + 1} (English ${en.length} blocks, Chinese ${zh.length})`, `English: ${en[at]?.text || en[at]?.tag || 'none'}\n        Chinese: ${zh[at]?.text || zh[at]?.tag || 'none'}`);
+}
+if (has('--check')) {
+  for (const f of readdirSync('content/entries')) review(JSON.parse(readFileSync('content/entries/' + f)));
+  process.exit(0);
+}
 
 if (!process.env.BLOB_READ_WRITE_TOKEN) {
   const dir = mkdtempSync(join(tmpdir(), 'env-'));
@@ -46,7 +69,10 @@ for (const name of names) {
   const data = await need(name), e = JSON.parse(data);
   stored.add(name);
   if (e.draft || e.date > today) continue;
-  want.set(name, data); ids.add(e.id);
+  /* a text corrected in content/ while the store was unreachable is newer than the store's: keep it */
+  const mine = local(name), edited = mine && JSON.parse(mine).updated > e.updated;
+  want.set(name, edited ? mine : data); ids.add(e.id);
+  if (edited) console.log(`${name}: content/ is newer than the store; kept (the store still has the old text)`);
 }
 /* a post that is in content/ but not in the store was deleted there, or never reached it: remove only when told */
 for (const path of here('entries')) if (!stored.has(path)) {
@@ -79,6 +105,8 @@ const fresh = [...want].filter(([path]) => path.startsWith('entries/')).map(([, 
   .filter(e => e.kind === 'post' && !numbers[e.id]).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
 for (const e of fresh) numbers[e.id] = Math.max(0, ...Object.values(numbers)) + 1;
 want.set('episodes.json', Buffer.from(JSON.stringify(numbers, null, 1) + '\n'));
+
+for (const [path, data] of want) if (path.startsWith('entries/')) review(JSON.parse(data));
 
 const same = (a, b) => a && (a.equals(b) || (a.toString().startsWith('{') && JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b))));
 const writes = [...want].filter(([path, data]) => !same(local(path), data));
