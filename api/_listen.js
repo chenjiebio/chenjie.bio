@@ -86,7 +86,14 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 @media(hover:hover){.pop summary.act:hover{color:var(--berry)}.play:hover{background:#930047}}
 .play:focus-visible,.pop summary:focus-visible,.sharepanel a:focus-visible{outline:2px solid var(--berry);outline-offset:3px;border-radius:999px}
 .sharepanel{position:absolute;top:calc(100% + 6px);left:0;z-index:4;width:min(300px,calc(100vw - 40px));padding:12px;background:var(--cream);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(20,20,20,.12);text-align:left}
-.pop.end .sharepanel{left:auto;right:0}.langmenu .sharepanel{width:184px;padding:6px}
+.pop.end .sharepanel{left:auto;right:0}
+/* the languages open to the left of the button, in the same line: nothing drops over the text */
+.pop.langmenu .sharepanel{top:0;bottom:0;left:auto;right:100%;display:flex;align-items:center;width:max-content;max-width:calc(100vw - 200px);margin-right:6px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow-x:auto;scrollbar-width:none;animation:langin .16s ease-out}
+.langmenu .sharepanel::-webkit-scrollbar{display:none}.langmenu .sharepanel ul{display:flex;margin-left:auto}
+.langmenu .sharepanel li a{justify-content:center;min-width:44px;padding:0 9px;border-radius:999px;color:var(--mute);white-space:nowrap}.langmenu .sharepanel li a[aria-current]{color:var(--berry)}.langmenu .sharepanel li a svg{display:none}
+@media(hover:hover){.langmenu .sharepanel li a:hover{background:none;color:var(--berry)}}.langmenu .sharepanel li a:focus-visible{outline-offset:-3px}
+@keyframes langin{from{opacity:0;transform:translateX(6px)}}
+.wx .langmenu .sharepanel{animation:none}@media(prefers-reduced-motion:reduce){.langmenu .sharepanel{animation:none}}
 .sharepanel ul{margin:0;padding:0;list-style:none}.sharepanel li{margin:0;padding:0;border:0}.sharepanel li a{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;font:400 14px/1 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);text-decoration:none}.sharepanel li a[aria-current]{color:var(--berry)}
 @media(hover:hover){.sharepanel li a:hover{background:#efede8}}
 .sharepanel .share.menu{margin:0;padding:0;border:0}.sharepanel .share.menu .cap{margin:0 0 6px;font:500 .72rem/1.4 Inter,"PingFang SC",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -136,9 +143,10 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 `;
 
 /* close an open share menu with Escape or a click elsewhere */
-const MENU_JS = `document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
+const MENU_JS = `if(/MicroMessenger/i.test(navigator.userAgent))document.documentElement.classList.add('wx');
+document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.pop[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});
-document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop:not(.langmenu)')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
 
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
 
