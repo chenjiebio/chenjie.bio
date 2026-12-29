@@ -85,7 +85,7 @@ html.bk .post pre{white-space:pre-wrap}
 html.bk .post .arthead{margin:0;padding:0 0 1.2em;border-bottom:1px solid var(--line);break-inside:avoid;break-after:avoid}
 html.bk .post .arttop{min-height:0}
 html.bk .post .arthead h1{margin:10px 0 0;font-size:2.1rem;line-height:1.15;hyphens:manual}
-html.bk .post .arthead h1 .rest{margin-top:8px;font-size:1.25rem;line-height:1.35}
+html.bk .post .arthead h1 .rest{margin-top:8px;font-size:1.15rem;line-height:1.35}
 html.bk .post:lang(zh) .arthead h1{font-size:1.75rem;line-height:1.4}
 html.bk .post:lang(zh) .arthead h1 .rest{margin-top:6px;font-size:1.1rem;line-height:1.6}
 html.bk .post .tags:empty{display:none}
@@ -137,7 +137,7 @@ html.bk .bkfade{animation:bk-fade .2s ease-out}
 @media screen and (max-width:600px){
 .bkright{gap:2px;margin-right:0}
 html.bk .post .arthead{padding-bottom:1em}
-html.bk .post .arthead h1{font-size:1.65rem}html.bk .post .arthead h1 .rest{font-size:1.08rem}
+html.bk .post .arthead h1{font-size:1.65rem}html.bk .post .arthead h1 .rest{font-size:1rem}
 html.bk .post:lang(zh) .arthead h1{font-size:1.45rem}html.bk .post:lang(zh) .arthead h1 .rest{font-size:1rem}
 html.bk .bktop,html.bk .bkfoot{padding:0 calc(var(--bk-side) - 12px);font-size:.8rem}
 html.bk .post:lang(en){font-size:1.13rem}

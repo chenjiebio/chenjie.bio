@@ -109,7 +109,8 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 /* the head of an article */
 .post .arthead{margin:0 0 44px}.post .arttop{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.post .arttop .cap{margin:0;font-size:12px;letter-spacing:.14em}
 .post .arthead h1{margin:18px 0 0;font:300 clamp(2.5rem,1.3rem + 3.4vw,3.7rem)/1.06 Newsreader,Georgia,serif;letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
-.post .arthead h1 .main{display:block}.post .arthead h1 .rest{display:block;margin-top:14px;font:italic 400 clamp(1.35rem,1.1rem + .8vw,1.7rem)/1.3 Newsreader,Georgia,serif;letter-spacing:0;text-wrap:balance}
+.post .arthead h1 .main{display:block}.post .arthead h1 .rest{display:block;margin-top:14px;font:400 clamp(1.25rem,1.05rem + .65vw,1.5rem)/1.3 Newsreader,Georgia,serif;letter-spacing:0;text-wrap:balance}
+.post:lang(en) .arthead h1 .rest{color:var(--mute)}
 .post .arthead .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .post .arthead .dek{margin:28px 0 0;font:300 clamp(1.15rem,1.05rem + .35vw,1.27rem)/1.6 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:var(--mute);text-wrap:pretty}
 .post:lang(zh) .arthead h1{font:600 clamp(1.75rem,8.4vw,2.9rem)/1.35 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC",SimSun,serif;letter-spacing:0;line-break:strict}
@@ -126,7 +127,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl-words{min-width:0;overflow-wrap:break-word}
 .bl .bl-date{margin:0;font:400 12px/1 Inter,"PingFang SC",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
 .bl .bl-title{margin:10px 0 6px;font:300 40px/1.12 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}
-.bl .bl-sub{margin:0;font:italic 300 22px/1.3 Newsreader,Georgia,serif;color:var(--ink);text-wrap:pretty}
+.bl .bl-sub{margin:0;font:400 20px/1.3 Newsreader,Georgia,serif;color:var(--mute);text-wrap:pretty}
 .bl .bl-title a,.bl .bl-sub a{color:inherit;text-decoration:none;transition:color .2s}
 .bl .bl-title:has(a:hover) a,.bl .bl-row:has(.bl-pic:hover,.bl-sub a:hover) .bl-title a{color:var(--berry)}
 .bl [lang=zh-CN] .bl-title{font-weight:400;letter-spacing:0;line-height:1.3;line-break:strict}
@@ -159,16 +160,16 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 @media(max-width:559.98px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0 14px}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
 .bl-shot{grid-row:1}.bl-share{grid-column:1/-1;margin:6px 0 0}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
 .bl-shot .play{left:8px;bottom:8px;width:36px;height:36px}.bl-shot .play::before{content:"";position:absolute;inset:-4px;border-radius:50%}.bl-shot .play svg{width:16px;height:16px}
-.bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
+.bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:15px}
 .bl-line{grid-column:1/-1;gap:12px;padding-top:0}.bl-listen{column-gap:12px}
 }
-@media(max-width:374.98px){.bl .bl-row{grid-template-columns:104px minmax(0,1fr);column-gap:14px}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-credit{margin-right:-10px;font-size:10px}.bl .bl-title{font-size:20px}.bl .bl-sub{font-size:15px}}
+@media(max-width:374.98px){.bl .bl-row{grid-template-columns:104px minmax(0,1fr);column-gap:14px}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-credit{margin-right:-10px;font-size:10px}.bl .bl-title{font-size:20px}.bl .bl-sub{font-size:14px}}
 /* a wide phone or small tablet: the computer's composition, scaled to fit a short screen. The recording ends level with
    the foot of the cover (the 23px is the credit's line under it) */
 @media(min-width:560px) and (max-width:700px){.bl .bl-row{grid-template-columns:41% minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:20px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
 .bl .bl-credit{display:block;white-space:nowrap;text-overflow:ellipsis;margin-top:7px;font-size:10.5px;line-height:16px}
 .bl-shot .play{left:10px;bottom:10px;width:44px;height:44px}.bl-shot .play svg{width:18px;height:18px}
-.bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 2px;font-size:4vw;line-height:1.15;text-wrap:balance}.bl .bl-sub{font-size:clamp(15px,2.5vw,17px)}
+.bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 2px;font-size:4vw;line-height:1.15;text-wrap:balance}.bl .bl-sub{font-size:clamp(14px,2.3vw,16px)}
 .bl-share{align-self:center;margin:-4px 0}.bl-line{gap:12px;padding-top:0;margin-bottom:-4px}.bl-row:has(.bl-credit) .bl-line{margin-bottom:19px}.bl-listen{column-gap:12px}
 }
 .wx .bl-line:not(:has(.bl-listen,.play)){display:none}
