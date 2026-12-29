@@ -263,7 +263,8 @@ function shareBox(url, title, zh, menu) {
   const NAMES = { linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', reddit: 'Reddit', threads: 'Threads', bluesky: 'Bluesky', email: zh ? '邮件' : 'Email', copy: L.copy, more: zh ? '更多' : 'More' };
   /* 'row' is the line of bare icons on /blog; it sits inside a heading, so it is made of spans */
   const row = menu === 'row', tag = row ? 'span' : 'div';
-  const inside = icon => ICONS[icon] + (menu && !row ? `<span>${NAMES[icon]}</span>` : '');
+  /* in the row, More is three dots: its usual icon is the Share button that opens the row */
+  const inside = icon => (row && icon === 'more' ? fill('M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M19 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4') : ICONS[icon]) + (menu && !row ? `<span>${NAMES[icon]}</span>` : '');
   const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${inside(icon)}</a>`;
   const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${inside(icon)}</button>`;
   return `<${tag} class="share${row ? ' row' : menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}">${row ? '' : `<p class="cap">${L.head}</p>`}<${tag} class="icons">${[
