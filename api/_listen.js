@@ -60,8 +60,8 @@ function waveform(p) {
 }
 /* one row per post, newest first: cover, then date and title, the share icons under them, and the recording on the bottom line */
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
-/* a square on phones, 3:2 elsewhere; the first two are wanted at once, the rest when they come near */
-const picture = (p, i) => `<a class="bl-pic" href="${p.href}" tabindex="-1"${p.cover.full ? ` title="${esc(p.cover.full)}"` : ''}><picture><source media="(max-width:700px)" srcset="${p.cover.small} 1x, ${p.cover.mid} 2x"><img src="${p.cover.wideSmall}" width="900" height="600"${i > 1 ? ' loading="lazy"' : ''} decoding="async" alt="${esc(p.cover.alt)}"></picture></a>`;
+/* a square on narrow phones, 3:2 elsewhere; the first two are wanted at once, the rest when they come near */
+const picture = (p, i) => `<a class="bl-pic" href="${p.href}" tabindex="-1"${p.cover.full ? ` title="${esc(p.cover.full)}"` : ''}><picture><source media="(max-width:559.98px)" srcset="${p.cover.small} 1x, ${p.cover.mid} 2x"><img src="${p.cover.wideSmall}" width="900" height="600"${i > 1 ? ' loading="lazy"' : ''} decoding="async" alt="${esc(p.cover.alt)}"></picture></a>`;
 const clockRoom = s => (s < 3600 ? '00:00' : '0:00:00').slice(s < 600 ? 1 : 0);
 const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span class="ln-time" data-room="${clockRoom(p.audio.duration)}" data-min="${TEXT[p.lang].min(minutes(p.audio.duration))}"><span>${TEXT[p.lang].min(minutes(p.audio.duration))}</span></span><p class="ln-said" role="status"></p></div>`;
 /* "Title, year. Maker": the maker moves to the next line as one piece when the line is narrow. After the year if
@@ -149,11 +149,27 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl-share .share.row .said{position:absolute;right:0;bottom:calc(100% - 6px);z-index:4;width:max-content;max-width:100%;min-height:0;margin:0;padding:6px 11px;border-radius:14px;background:var(--ink);color:var(--cream);font:400 12px/1.3 Inter,"PingFang SC",sans-serif;overflow-wrap:anywhere;pointer-events:none}
 .bl-share .share.row .said:empty{padding:0}
 .bl .bl-more{margin:28px 0 0;font:400 14px/1 Inter,sans-serif}.bl-more a{display:inline-flex;align-items:center;min-height:44px;color:var(--berry);text-decoration:none}@media(hover:hover){.bl-more a:hover{color:var(--orange)}}
-@media(max-width:700px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
-.bl-shot{grid-row:1}.bl-share{grid-column:1/-1;margin-top:8px}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
+/* phones, upright or wide: the margins are the header's (the name on the left, the menu's lines on the right), and the
+   icons run from the text's left edge to its right edge, however many there are (WeChat has no More) */
+@media(max-width:700px){.allpubs:has(.bl){padding-right:17px}
+.bl-share .share.row{--cell:min(44px,(100cqw - 17px)/8);width:auto;margin:0 calc((17px - var(--cell))/2 - 2.4px) 0 calc((17px - var(--cell))/2 - 2.7px)}.bl-share .share.row .icons{justify-content:space-between}
+.bl .ln-time{justify-items:end}
+}
+/* a narrow phone: cover beside the words, then the icons and the recording across the page, 20px between each */
+@media(max-width:559.98px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0 14px}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
+.bl-shot{grid-row:1}.bl-share{grid-column:1/-1;margin:6px 0 0}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
 .bl-shot .play{left:8px;bottom:8px;width:36px;height:36px}.bl-shot .play::before{content:"";position:absolute;inset:-4px;border-radius:50%}.bl-shot .play svg{width:16px;height:16px}
 .bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
-.bl-line{grid-column:1/-1;gap:12px;padding-top:12px}.bl-listen{column-gap:12px}
+.bl-line{grid-column:1/-1;gap:12px;padding-top:0}.bl-listen{column-gap:12px}
+}
+@media(max-width:374.98px){.bl .bl-row{grid-template-columns:104px minmax(0,1fr);column-gap:14px}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-credit{margin-right:-10px;font-size:10px}.bl .bl-title{font-size:20px}.bl .bl-sub{font-size:15px}}
+/* a wide phone or small tablet: the computer's composition, scaled to fit a short screen. The recording ends level with
+   the foot of the cover (the 23px is the credit's line under it) */
+@media(min-width:560px) and (max-width:700px){.bl .bl-row{grid-template-columns:41% minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:20px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
+.bl .bl-credit{display:block;white-space:nowrap;text-overflow:ellipsis;margin-top:7px;font-size:10.5px;line-height:16px}
+.bl-shot .play{left:10px;bottom:10px;width:44px;height:44px}.bl-shot .play svg{width:18px;height:18px}
+.bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 2px;font-size:4vw;line-height:1.15;text-wrap:balance}.bl .bl-sub{font-size:clamp(15px,2.5vw,17px)}
+.bl-share{align-self:center;margin:-4px 0}.bl-line{gap:12px;padding-top:0;margin-bottom:-4px}.bl-row:has(.bl-credit) .bl-line{margin-bottom:19px}.bl-listen{column-gap:12px}
 }
 .wx .bl-line:not(:has(.bl-listen,.play)){display:none}
 .bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}
