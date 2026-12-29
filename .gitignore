@@ -26,6 +26,7 @@
 # makes a post's cover; attaches audio to a post
 !cover.mjs
 !audio.mjs
+!publish.mjs
 !AUDIO.md
 # writing: the sources the online editor saves, and what turns them into pages
 !writing.py

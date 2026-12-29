@@ -1,6 +1,6 @@
 # Adding audio to a post
 
-Do this only for audio that has been approved for release: it is public as soon as the command finishes.
+Do this only for audio that has been approved for release: for a published post it is public once the command finishes.
 
 ## The audio file
 - MP3, 44.1 kHz (48 kHz also accepted), constant bit rate 96 kbps mono (or 128 kbps stereo)
@@ -29,13 +29,21 @@ In the site folder:
     node audio.mjs attach human-intelligence-vacuum en human-intelligence-vacuum.en.mp3 human-intelligence-vacuum.en.json
 
 The waveform and the loudness track it moves by are measured from the file as it is attached
-(`node audio.mjs wave <post-id> <en|zh>` measures them again). No deploy is needed. The play button, the waveform and `https://chenjie.bio/podcast/<en|zh>.xml` appear at once.
+(`node audio.mjs wave <post-id> <en|zh>` measures them again). The command then runs `publish.mjs`, which copies the
+files into `content/`, commits and deploys. The play button, the waveform and `https://chenjie.bio/podcast/<en|zh>.xml`
+appear about half a minute after it finishes.
 Running it again replaces the audio; `node audio.mjs detach <post-id> <en|zh>` removes it.
 
-## Where the audio lives
-In the site's private Vercel Blob store, so drafts stay private and large files stay out of the deployment and
-the repository. `/audio/<post-id>/<lang>.mp3` checks that the post is published and redirects to a signed address
-(12 hours) on the Blob CDN, which serves byte ranges, so seeking works and no file passes through a function.
+## Publishing
+Public pages read only the files in `content/`, which are deployed with the site. The private Vercel Blob store holds
+drafts and what visitors send in; no page view reads it, so the site stays up when the store does not.
+
+    node publish.mjs              copies what is published into content/, commits, deploys, pushes
+    node publish.mjs --dry-run    only says what would change
+
+Run it after publishing, changing or unpublishing in `/write`, and on or after the date of a scheduled post. Add
+`--prune` after deleting a post. `content/` is in the public repository, so only published entries, pictures and audio
+go there. `/audio/<post-id>/<lang>.mp3` redirects to the file under `/content/audio/`.
 
 ## A new post's cover
     node cover.mjs picture.jpg <post-id> --zoom 2 --focus "57,62" --wide-zoom 1.1 --wide-focus "51,62" --alt-en "What the picture shows" --alt-zh "图片内容"

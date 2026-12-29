@@ -1,5 +1,5 @@
-/* Attach narration to a post (the format is described in AUDIO.md). It is public as soon as this finishes,
-   for a post that is already published.
+/* Attach narration to a post (the format is described in AUDIO.md). It saves to the store, then runs publish.mjs,
+   which puts it on the site if the post is published.
      node audio.mjs attach <post-id> <en|zh> <audio.mp3> <meta.json>
      node audio.mjs detach <post-id> <en|zh>
      node audio.mjs wave <post-id> <en|zh>     measures the waveform and loudness track again from the attached file
@@ -104,5 +104,7 @@ if (action === 'wave') {
 }
 await put('audio/index.json', JSON.stringify(index), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
 for (const part of ['file', 'loud']) if (before?.[part] && before[part] !== index[key]?.[part]) await del(before[part]);
-if (action === 'wave') { console.log(`Waveform of ${key}: ${old.peaks.join(' ')}`); process.exit(0); }
+if (action === 'wave') console.log(`Waveform of ${key}: ${old.peaks.join(' ')}`);
+execFileSync('node', ['publish.mjs'], { stdio: 'inherit' });
+if (action === 'wave') process.exit(0);
 console.log(action === 'detach' ? `Removed the audio of ${key}` : `Attached to ${key}: ${index[key].duration} s, ${index[key].chapters.length} chapters. https://chenjie.bio/blog/${id}?lang=${lang}`);

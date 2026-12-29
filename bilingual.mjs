@@ -1,7 +1,7 @@
 /* Publish an article with an English and a Chinese version (the switch on /blog/<id>).
      npx vercel env pull /tmp/blog.env --environment=production
      node --env-file=/tmp/blog.env bilingual.mjs post.json            saves a draft
-     node --env-file=/tmp/blog.env bilingual.mjs post.json --publish  puts it on the site
+     node --env-file=/tmp/blog.env bilingual.mjs post.json --publish  puts it on the site (by running publish.mjs)
    Add --update to replace an article that already has this id. Nothing is emailed. Delete the env file afterwards.
    post.json (paths are relative to it):
      { "id": "my-essay", "date": "2027-01-31", "en": "en.md", "zh": "zh.md", "italic": ["Dune"],
@@ -10,6 +10,7 @@
    *italics*, and "[IMAGE: name | caption]" lines. Resize photos first (JPEG, about 1600px wide, under 4 MB).
    "italic" lists titles to set in italics in the English text. */
 import { put, get } from '@vercel/blob';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -66,3 +67,5 @@ const entry = { id: post.id, kind: 'post', ...en, date: post.date, draft: !flags
 if (before && !JSON.parse(before).draft) await put(`history/${post.id}/${Date.now()}.json`, before, { access: 'private', contentType: 'application/json' });
 await put(`entries/${post.id}.json`, JSON.stringify(entry), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
 console.log(entry.draft ? `Saved as a draft: ${post.id}` : `Published: https://chenjie.bio/blog/${post.id}`);
+/* public pages read content/, not the store */
+if (!entry.draft || (before && !JSON.parse(before).draft)) execFileSync('node', ['publish.mjs'], { stdio: 'inherit' });
