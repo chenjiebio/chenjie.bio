@@ -50,7 +50,6 @@ function playButton(p) {
   return `<button type="button" class="play" data-name="${esc(name)}" aria-label="${esc(name)}" data-track="${esc(JSON.stringify(track(p)))}">${PLAY}${PAUSE}</button>`;
 }
 const menu = (kind, name, label, icon, panel) => `<details class="pop ${kind}"><summary class="act" aria-label="${esc(name)}">${icon}<span>${label}</span></summary><div class="sharepanel">${panel}</div></details>`;
-export const shareMenu = (p, box) => menu('sharemenu', `${TEXT[p.lang].share}: ${p.title}`, TEXT[p.lang].share, SHARE, box);
 /* links = [{ code, name, href, current }], one per language the page exists in */
 export const langMenu = (lang, links) => menu('langmenu end', TEXT[lang].language, TEXT[lang].language, GLOBE,
   `<ul>${links.map(l => `<li><a href="${esc(l.href)}" lang="${l.code}" hreflang="${l.code}"${l.current ? ' aria-current="page"' : ''}><span>${l.name}</span>${l.current ? TICK : ''}</a></li>`).join('')}</ul>`);
@@ -69,12 +68,18 @@ const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span c
 /* "Title, year. Maker": the maker moves to the next line as one piece when the line is narrow. After the year if
    there is one (a maker may have initials), else after the last full stop; anything else wraps as usual */
 const kept = credit => credit.replace(/^(.*?\d{4}\)?\.|.*\.)\s+([^.]*(?:\b[A-Z]\.[^.]*)*)$/, '$1 <span class="bl-maker">$2</span>');
+/* the title, then the share button: it keeps to the last word, so it never starts a line of its own */
+function heading(p, box) {
+  const text = p.main.trim(), cut = p.lang === 'zh' ? text.length - Array.from(text).slice(-2).join('').length : text.lastIndexOf(' ') + 1;
+  const head = text.slice(0, cut), name = `${TEXT[p.lang].share}: ${p.title}`;
+  return `<h2 class="bl-title" aria-label="${esc(text)}">${head ? `<a href="${p.href}" aria-label="${esc(text)}">${esc(head)}</a>` : ''}<span class="bl-tail"><a href="${p.href}"${head ? ' tabindex="-1" aria-hidden="true"' : ''}>${esc(text.slice(cut))}</a><span class="bl-share"><button type="button" class="bl-sharebtn" aria-expanded="false" aria-label="${esc(name)}" title="${TEXT[p.lang].share}">${SHARE}</button><span class="bl-sharerow" hidden>${box}</span></span></span></h2>`;
+}
 const row = (p, box, i) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
 ${p.cover ? `<div class="bl-shot"><div class="bl-frame">${picture(p, i)}${playButton(p)}</div>${p.cover.credit ? `<p class="bl-credit" title="${esc(p.cover.full)}">${kept(p.cover.credit)}</p>` : ''}</div>` : ''}
 <div class="bl-words"><p class="bl-date">${p.date}</p>
-<h2 class="bl-title"><a href="${p.href}">${esc(p.main)}</a></h2>
+${heading(p, box)}
 ${p.rest ? `<p class="bl-sub"><a href="${p.href}" tabindex="-1">${esc(p.rest)}</a></p>` : ''}</div>
-<div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? recording(p) : ''}${shareMenu(p, box)}</div></article>`;
+<div class="bl-line">${p.cover ? '' : playButton(p)}${p.audio ? recording(p) : ''}</div></article>`;
 export function blogList(posts, box, older = '') {
   return `<div class="bl">${posts.map((p, i) => row(p, box(p), i)).join('')}${older ? `<p class="bl-more"><a href="${older}">Older</a></p>` : ''}</div>`;
 }
@@ -124,19 +129,38 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl-shot{grid-row:1/3;align-self:start;min-width:0}.bl-frame{position:relative}.bl-maker{display:inline-block}.bl .bl-credit{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:7px 0 0;font:400 11.5px/1.45 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-pic{display:block;aspect-ratio:3/2;border-radius:4px;overflow:hidden;background:#000}.bl-pic picture{display:contents}.bl-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:55% 60%}
 .bl-shot .play{position:absolute;left:16px;bottom:16px;width:52px;height:52px;background:var(--cream);color:var(--berry);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .bl-shot .play svg{width:22px;height:22px}@media(hover:hover){.bl-shot .play:hover{background:#fff}}
-.bl-words{min-width:0;overflow-wrap:break-word}
+.bl-words{position:relative;min-width:0;overflow-wrap:break-word}
 .bl .bl-date{margin:0;font:400 12px/1 Inter,"PingFang SC",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
 .bl .bl-title{margin:10px 0 6px;font:300 40px/1.12 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}
 .bl .bl-sub{margin:0;font:italic 300 22px/1.3 Newsreader,Georgia,serif;color:var(--ink);text-wrap:pretty}
 .bl .bl-title a,.bl .bl-sub a{color:inherit;text-decoration:none;transition:color .2s}
-.bl .bl-title a:hover,.bl .bl-row:has(.bl-pic:hover,.bl-sub a:hover) .bl-title a{color:var(--berry)}
+.bl .bl-title:has(a:hover) a,.bl .bl-row:has(.bl-pic:hover,.bl-sub a:hover) .bl-title a{color:var(--berry)}
 .bl [lang=zh-CN] .bl-title{font-weight:400;letter-spacing:0;line-height:1.3;line-break:strict}
 .bl-line{grid-column:-2/-1;align-self:end;display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0;padding-top:12px}
 .bl-listen{display:flex;flex:1;flex-wrap:wrap;align-items:center;column-gap:24px;min-width:0}
 .bl .wave-box{flex:1;min-width:0;margin:0}.bl-listen{position:relative}
 .bl .ln-time{font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}.bl .ln-time{display:inline-grid;font-variant-numeric:tabular-nums}.bl .ln-time>span,.bl .ln-time::before,.bl .ln-time::after{grid-area:1/1}.bl .ln-time::before{content:attr(data-min);visibility:hidden}.bl .ln-time::after{content:attr(data-room);visibility:hidden}
 .bl .ln-said{flex-basis:100%}
-.bl-line .sharemenu summary{justify-content:center;width:44px;margin-right:-13px}.bl-line .sharemenu summary span{display:none}
+/* share: a quiet icon after the title; its choices open in one line, beside it or in the date line (MENU_JS places them) */
+.bl-line:empty{display:none}.bl-tail{white-space:nowrap}
+.bl-share{display:inline-block;width:17px;height:17px;margin-left:16px;vertical-align:middle;line-height:0;white-space:normal}
+.bl .bl-sharebtn{position:relative;display:block;width:17px;height:17px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);cursor:pointer;transform:none}
+.bl-sharebtn::before{content:"";position:absolute;inset:-14px}
+.bl-sharebtn svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.bl .bl-sharebtn[aria-expanded=true]{color:var(--berry)}@media(hover:hover){.bl .bl-sharebtn:hover{color:var(--berry);background:none}}
+.bl .bl-sharebtn:focus-visible{outline:2px solid var(--berry);outline-offset:3px;border-radius:4px}
+.bl-sharerow{position:absolute;z-index:5;height:44px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;animation:langin .16s ease-out}
+.bl-sharerow::-webkit-scrollbar{display:none}.bl-sharerow[hidden]{display:none}
+.bl-sharerow .share.row{display:flex;align-items:center;width:max-content;height:44px;margin:0;padding:0;border:0}
+.bl-sharerow .share.row .icons{display:flex;flex-wrap:nowrap;gap:0}
+.bl-sharerow .share.row .icons a,.bl-sharerow .share.row .icons button{display:grid;place-items:center;width:var(--w,44px);height:44px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--mute);transform:none}
+.bl-sharerow .share.row .icons [hidden]{display:none}.bl-sharerow .share.row svg{width:17px;height:17px}.bl-sharerow .share.row svg.line{stroke-width:1.6}
+@media(hover:hover){.bl-sharerow .share.row .icons a:hover,.bl-sharerow .share.row .icons button:hover{background:none;color:var(--berry);transform:none}}
+.bl-sharerow .share.row .icons :focus-visible{outline:2px solid var(--berry);outline-offset:-4px}
+.bl-sharerow .share.row .said{display:block;min-height:0;margin:0;padding:0 0 0 6px;font:inherit;color:var(--mute)}.bl-sharerow .share.row .said:empty{display:none}
+/* a very narrow phone: the words take the date's place for a moment */
+.bl-sharerow.over{background:var(--cream)}
+@media(prefers-reduced-motion:reduce){.bl-sharerow{animation:none}}.wx .bl-sharerow{animation:none}
 .bl .bl-more{margin:28px 0 0;font:400 14px/1 Inter,sans-serif}.bl-more a{display:inline-flex;align-items:center;min-height:44px;color:var(--berry);text-decoration:none}@media(hover:hover){.bl-more a:hover{color:var(--orange)}}
 @media(max-width:700px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
 .bl-shot{grid-row:1}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
@@ -144,8 +168,8 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
 .bl-line{grid-column:1/-1;gap:12px;padding-top:16px}.bl-listen{column-gap:12px}
 }
-/* inside WeChat a page cannot open the share sheet: a row has no Share icon there, and no empty line for it */
-.wx .bl-line .sharemenu,.wx .bl-line:not(:has(.bl-listen,.play)){display:none}
+/* inside WeChat a page cannot open the share sheet: a row has no Share icon there */
+.wx .bl-share{display:none}.wx .bl-line:not(:has(.bl-listen,.play)){display:none}
 .bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}
 `;
 
@@ -153,7 +177,31 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 const MENU_JS = `if(/MicroMessenger/i.test(navigator.userAgent))document.documentElement.classList.add('wx');
 document.addEventListener('click',e=>document.querySelectorAll('.pop[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.pop[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});
-document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop:not(.langmenu)')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop:not(.langmenu)')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);
+/* /blog: a phone or tablet gets the system's share sheet; elsewhere the icons open right of the share button, or,
+   when the title leaves too little room there, in the date line right of the date */
+(()=>{const all=()=>document.querySelectorAll('.bl-sharebtn[aria-expanded=true]');
+const shut=b=>{b.setAttribute('aria-expanded','false');const r=b.nextElementSibling;r.hidden=true;const s=r.querySelector('.said');if(s)s.textContent=''};
+const place=b=>{const r=b.nextElementSibling,words=b.closest('.bl-words'),W=words.getBoundingClientRect(),i=b.getBoundingClientRect(),edge=W.right+13;
+ r.style.left=r.style.top='0';r.style.width='max-content';r.style.removeProperty('--w');r.classList.remove('over');
+ let x=i.right+3,y=i.top+i.height/2;
+ if(x+r.firstElementChild.offsetWidth>edge||matchMedia('(hover:none) and (pointer:coarse)').matches){const d=document.createRange();d.selectNodeContents(words.querySelector('.bl-date'));const q=d.getBoundingClientRect();x=q.right+4;y=q.top+q.height/2}
+ /* a few pixels short: slightly narrower icons rather than a clipped last one */
+ const n=r.querySelectorAll('.icons>:not([hidden])').length,w=Math.floor((edge-x)/n);if(w<44&&w>=40)r.style.setProperty('--w',w+'px');
+ r.style.left=x-W.left+'px';r.style.top=y-22-W.top+'px';r.style.width=Math.min(r.firstElementChild.offsetWidth,edge-x)+'px';r.scrollLeft=0};
+/* "Link copied" comes at the end of the row: bring it into view, and put the row back once it has gone */
+const copied=(b,r)=>setTimeout(()=>{const s=r.querySelector('.said');if(r.hidden||!s.textContent)return;const W=b.closest('.bl-words').getBoundingClientRect(),edge=W.right+13,x=r.getBoundingClientRect().left;
+ if(s.offsetWidth>edge-x){r.classList.add('over');r.style.left=edge-13-s.offsetWidth-W.left+'px';r.style.width=s.offsetWidth+'px'}else r.style.width=Math.min(r.firstElementChild.offsetWidth,edge-x)+'px';
+ r.scrollLeft=r.scrollWidth;clearTimeout(r.back);r.back=setTimeout(()=>{if(!r.hidden)place(b)},4100)},80);
+const open=b=>{b.setAttribute('aria-expanded','true');b.nextElementSibling.hidden=false;place(b)};
+document.addEventListener('click',e=>{const b=e.target.closest?.('.bl-sharebtn'),inside=e.target.closest?.('.bl-sharerow');
+ all().forEach(o=>{if(o!==b&&o.nextElementSibling!==inside)shut(o)});
+ if(inside&&e.target.closest('[data-do=copy]'))copied(inside.previousElementSibling,inside);
+ if(!b)return;if(b.getAttribute('aria-expanded')==='true')return shut(b);
+ const d=b.nextElementSibling.firstElementChild.dataset;
+ if(navigator.share&&matchMedia('(hover:none) and (pointer:coarse)').matches)navigator.share({title:d.title,url:d.url}).catch(x=>{if(x.name!=='AbortError')open(b)});else open(b)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')all().forEach(b=>{shut(b);b.focus()})});
+addEventListener('resize',()=>all().forEach(place));})();`;
 
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
 

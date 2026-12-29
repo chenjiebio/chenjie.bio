@@ -261,10 +261,12 @@ function shareBox(url, title, zh, menu) {
     : { head: 'Share', to: n => `Share on ${n}`, email: 'Share by email', copy: 'Copy link', more: 'More sharing options', done: 'Link copied', fail: 'Could not copy. The link is ' };
   /* the menu shows each name beside its icon */
   const NAMES = { linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', reddit: 'Reddit', threads: 'Threads', bluesky: 'Bluesky', email: zh ? '邮件' : 'Email', copy: L.copy, more: zh ? '更多' : 'More' };
-  const inside = icon => ICONS[icon] + (menu ? `<span>${NAMES[icon]}</span>` : '');
+  /* 'row' is the line of bare icons on /blog; it sits inside a heading, so it is made of spans */
+  const row = menu === 'row', tag = row ? 'span' : 'div';
+  const inside = icon => ICONS[icon] + (menu && !row ? `<span>${NAMES[icon]}</span>` : '');
   const a = (icon, label, href, out = true) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''} aria-label="${label}" title="${label}">${inside(icon)}</a>`;
   const button = (icon, label) => `<button type="button" data-do="${icon}" aria-label="${label}" title="${label}" hidden>${inside(icon)}</button>`;
-  return `<div class="share${menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}"><p class="cap">${L.head}</p><div class="icons">${[
+  return `<${tag} class="share${row ? ' row' : menu ? ' menu' : ''}" role="group" aria-label="${L.head}" data-url="${esc(url)}" data-title="${esc(title)}" data-done="${L.done}" data-fail="${L.fail}">${row ? '' : `<p class="cap">${L.head}</p>`}<${tag} class="icons">${[
     a('linkedin', L.to('LinkedIn'), `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
     a('x', L.to('X'), `https://x.com/intent/tweet?text=${t}&url=${u}`),
     a('facebook', L.to('Facebook'), `https://www.facebook.com/sharer/sharer.php?u=${u}`),
@@ -273,7 +275,7 @@ function shareBox(url, title, zh, menu) {
     a('bluesky', L.to('Bluesky'), `https://bsky.app/intent/compose?text=${tu}`),
     a('email', L.email, `mailto:?subject=${t}&body=${encodeURIComponent(`${title}\n\n${url}`)}`, false),
     button('copy', L.copy), button('more', L.more),
-  ].join('')}</div><span class="said" role="status"></span></div>`;
+  ].join('')}</${tag}><span class="said" role="status"></span></${tag}>`;
 }
 /* wires every share box on the page that is not wired yet */
 const SHARE_JS = `<script>
@@ -358,7 +360,7 @@ async function blog(req, res) {
     /* twenty to a page */
     const at = Math.min(Math.max(1, Math.floor(Number(req.query.page)) || 1), Math.ceil(items.length / 20));
     const index = await listen.audioIndex(file), posts = items.slice((at - 1) * 20, at * 20).map(i => cardData(i.e, 'en', index));
-    body += listen.blogList(posts, menuFor, items.length > at * 20 ? `/blog?page=${at + 1}` : '')
+    body += listen.blogList(posts, p => shareBox(SITE + p.href, p.title, p.lang === 'zh', 'row'), items.length > at * 20 ? `/blog?page=${at + 1}` : '')
       + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.listenAssets() : ''}`;
   } else body += years(items, true);
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';
