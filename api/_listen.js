@@ -55,16 +55,17 @@ export const shareMenu = (p, box) => menu('sharemenu', `${TEXT[p.lang].share}: $
 export const langMenu = (lang, links) => menu('langmenu end', TEXT[lang].language, TEXT[lang].language, GLOBE,
   `<ul>${links.map(l => `<li><a href="${esc(l.href)}" lang="${l.code}" hreflang="${l.code}"${l.current ? ' aria-current="page"' : ''}><span>${l.name}</span>${l.current ? TICK : ''}</a></li>`).join('')}</ul>`);
 /* /blog. p = { id, lang, href, year, date, main, rest, excerpt, cover, audio }; box(p) = the share links */
-/* the loudness of the recording as bars (measured by audio.mjs when it was attached); it is the player */
+/* the loudness of the recording as bars (the points are made by wave.mjs); it is the player, drawn on one canvas */
 function waveform(p) {
   const T = TEXT[p.lang], peaks = p.audio.peaks?.length ? p.audio.peaks : Array(84).fill(30);
-  return `<div class="wave-box"><div class="wave" role="slider" tabindex="0" aria-label="${T.seek}: ${esc(p.title)}" aria-valuemin="0" aria-valuemax="${p.audio.duration}" aria-valuenow="0" data-track="${esc(JSON.stringify(track(p)))}">${peaks.map(v => `<i style="height:${Math.round(Number(v) * 68) / 100}%"></i>`).join('')}</div><span class="wave-tip" aria-hidden="true"></span></div>`;
+  return `<div class="wave-box"><div class="wave" role="slider" tabindex="0" aria-label="${T.seek}: ${esc(p.title)}" aria-valuemin="0" aria-valuemax="${p.audio.duration}" aria-valuenow="0" data-peaks="${peaks.map(v => Math.round(Number(v)) || 0).join(',')}" data-track="${esc(JSON.stringify(track(p)))}"><canvas aria-hidden="true"></canvas></div><span class="wave-tip" aria-hidden="true"></span></div>`;
 }
 /* one row per post, newest first: cover, then date and title, and on the bottom line the recording and Share */
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 /* a square on phones, 3:2 elsewhere; the first two are wanted at once, the rest when they come near */
 const picture = (p, i) => `<a class="bl-pic" href="${p.href}" tabindex="-1"${p.cover.full ? ` title="${esc(p.cover.full)}"` : ''}><picture><source media="(max-width:700px)" srcset="${p.cover.small} 1x, ${p.cover.mid} 2x"><img src="${p.cover.wideSmall}" width="900" height="600"${i > 1 ? ' loading="lazy"' : ''} decoding="async" alt="${esc(p.cover.alt)}"></picture></a>`;
-const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span class="ln-time">${TEXT[p.lang].min(minutes(p.audio.duration))}</span><button type="button" class="ln-speed" hidden>1×</button><p class="ln-said" role="status"></p></div>`;
+const longest = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(Math.floor(s % 60)).padStart(2, '0'), t = h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; return `${t} / ${t}`; };
+const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span class="ln-time" data-room="${longest(p.audio.duration)}"><span>${TEXT[p.lang].min(minutes(p.audio.duration))}</span></span><button type="button" class="ln-speed" hidden>1×</button><p class="ln-said" role="status"></p></div>`;
 /* "Title, year. Maker": the maker moves to the next line as one piece when the line is narrow. After the year if
    there is one (a maker may have initials), else after the last full stop; anything else wraps as usual */
 const kept = credit => credit.replace(/^(.*?\d{4}\)?\.|.*\.)\s+([^.]*(?:\b[A-Z]\.[^.]*)*)$/, '$1 <span class="bl-maker">$2</span>');
@@ -132,8 +133,10 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl [lang=zh-CN] .bl-title{font-weight:400;letter-spacing:0;line-height:1.3;line-break:strict}
 .bl-line{grid-column:-2/-1;align-self:end;display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0;padding-top:12px}
 .bl-listen{display:flex;flex:1;flex-wrap:wrap;align-items:center;column-gap:24px;min-width:0}
-.bl .wave-box{flex:1;min-width:0;margin:0}.bl .wave{box-sizing:border-box;height:44px;padding:4px 0;gap:1px;justify-content:space-between}.bl .wave i{flex:0 1 4px}
-.bl .ln-time{font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}.bl .ln-speed{margin:0 -12px}.bl .ln-said{flex-basis:100%}
+.bl .wave-box{flex:1;min-width:0;margin:0}.bl-listen{position:relative}
+.bl .ln-time{font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute);white-space:nowrap}.bl .ln-time{display:inline-grid;font-variant-numeric:tabular-nums}.bl .ln-time>span,.bl .ln-time::after{grid-area:1/1}.bl .ln-time::after{content:attr(data-room);visibility:hidden}
+/* the speed sits under the time, so the waveform keeps its width when it appears */
+.bl .ln-speed{position:absolute;right:0;top:calc(50% + 8px);margin:0;width:auto;min-width:44px;height:28px;min-height:0;padding:0 8px}.bl .ln-speed::before{content:"";position:absolute;inset:-8px 0}.bl .ln-said{flex-basis:100%}
 .bl-line .sharemenu summary{justify-content:center;width:44px;margin-right:-13px}.bl-line .sharemenu summary span{display:none}
 .bl .bl-more{margin:28px 0 0;font:400 14px/1 Inter,sans-serif}.bl-more a{display:inline-flex;align-items:center;min-height:44px;color:var(--berry);text-decoration:none}@media(hover:hover){.bl-more a:hover{color:var(--orange)}}
 @media(max-width:700px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
@@ -141,7 +144,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl-shot .play{left:8px;bottom:8px;width:36px;height:36px}.bl-shot .play::before{content:"";position:absolute;inset:-4px;border-radius:50%}.bl-shot .play svg{width:16px;height:16px}
 .bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
 .bl-line{grid-column:1/-1;gap:12px;padding-top:6px}.bl-listen{column-gap:12px}
-.bl .wave{padding:10px 0}.bl .wave i{flex-basis:3px}.bl .wave i:not(:nth-child(3n+2)){display:none}}
+}
 /* inside WeChat a page cannot open the share sheet: a row has no Share icon there, and no empty line for it */
 .wx .bl-line .sharemenu,.wx .bl-line:not(:has(.bl-listen,.play)){display:none}
 .bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}
@@ -157,11 +160,12 @@ export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script
 
 /* ---------- listening: one hidden <audio>; the waveform is the player, and every play button keeps step with it ---------- */
 const WAVE_CSS = `.wave-box{position:relative;margin:8px 0}
-.wave{display:flex;align-items:center;gap:clamp(1px,.16vw,4px);height:clamp(60px,5.4vw,84px);cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;border-radius:4px;contain:layout}
-.wave i{flex:1;min-width:1px;border-radius:2px;background:rgba(20,20,20,.24);pointer-events:none;transition:background-color .2s}.wave i.p{background:var(--berry)}
-@media(hover:hover){.wave:hover i{background:rgba(20,20,20,.38)}.wave:hover i.p{background:var(--berry)}}
+/* 44 px to touch; the bars are 32 px tall on phones, 36 on wide phones and tablets, 44 on computers */
+.wave{display:flex;align-items:center;height:44px;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;border-radius:4px}
+.wave canvas{display:block;width:100%;height:32px;pointer-events:none}
+@media(min-width:501px){.wave canvas{height:36px}}@media(min-width:1151px){.wave canvas{height:44px}}
 [data-listen]:has(.wave.dragging) .ln-time,[data-listen]:has(.wave.dragging) .ln-speed{visibility:hidden}
-.wave.dragging{cursor:grabbing}.wave.dragging i{transition:none}.wave:focus-visible{outline:2px solid var(--berry);outline-offset:4px}
+.wave.dragging{cursor:grabbing}.wave:focus-visible{outline:2px solid var(--berry);outline-offset:4px}
 .wave-tip{position:absolute;left:0;bottom:calc(100% + 4px);z-index:3;display:flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 9px;border-radius:999px;background:var(--ink);color:var(--cream);font:400 12px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;transform:translateX(-50%);opacity:0;transition:opacity .15s}
 .wave-tip.show{opacity:1}.wave-tip.far{bottom:calc(100% + 18px)}.wave-tip svg{width:12px;height:12px;fill:currentColor}
 .ln-time{font-variant-numeric:tabular-nums}
@@ -169,7 +173,7 @@ const WAVE_CSS = `.wave-box{position:relative;margin:8px 0}
 @media(hover:hover){.ln-speed:hover{color:var(--berry)}}.ln-speed:focus-visible{outline:2px solid var(--berry);border-radius:999px}
 .ln-said{margin:0;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--berry)}.ln-said:empty{display:none}
 /* with Reduce Motion the bars still follow the voice (the listener starts it, one click stops it); nothing else moves */
-@media(prefers-reduced-motion:reduce){.wave i,.wave-tip,.bl-shot .play,.bl .bl-title a,.bl .bl-sub a{transition:none}}`;
+@media(prefers-reduced-motion:reduce){.wave-tip,.bl-shot .play,.bl .bl-title a,.bl .bl-sub a{transition:none}}`;
 
 function listener() {
   if (window.listening) return;
@@ -192,19 +196,45 @@ function listener() {
   const playing = () => !!now && !audio.paused && !audio.ended;
   const mine = tr => !!now && now.key === tr.key;
 
-  /* colour, times and the slider's words; the heights belong to frame() */
+  /* Bars 2 px wide and 2 px apart at every width, on whole device pixels: the width decides how many there are.
+     Each takes one of the stored points (picked, not averaged). w.lift holds the rise around the playhead. */
+  function draw(w) {
+    const c = w.firstElementChild, ratio = devicePixelRatio || 1, W = Math.round(c.clientWidth * ratio), H = Math.round(c.clientHeight * ratio);
+    if (!W || !H) return;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const bar = Math.max(1, Math.round(2 * ratio)), pitch = bar * 2, n = Math.max(1, Math.floor((W + bar) / pitch));
+    w.points ??= w.dataset.peaks.split(',').map(Number);
+    if (w.n !== n) { w.n = n; w.calm = Array.from({ length: n }, (_, i) => w.points[Math.floor((i + .5) * w.points.length / n)] / 100); w.lift = new Float32Array(n); }
+    const g = c.getContext('2d'), played = Math.round((w.part || 0) * n), low = Math.round(3 * ratio), r = bar / 2;
+    const done = w.part > 0 ? Math.max(1, played) : 0, rest = w.over ? '#b4aea5' : '#cbc7c0';
+    w.berry ||= getComputedStyle(w).getPropertyValue('--berry').trim() || '#bd005c';
+    g.clearRect(0, 0, W, H);
+    for (const [from, to, colour] of [[0, done, w.berry], [done, n, rest]]) {
+      g.fillStyle = colour; g.beginPath();
+      for (let i = from; i < to; i++) {
+        const calm = Math.max(low, w.calm[i] * H * .88), h = Math.max(low, Math.round(calm + w.lift[i] * (H - calm))), x = i * pitch, y = Math.round((H - h) / 2);
+        g.moveTo(x, y + r); g.arc(x + r, y + r, r, Math.PI, 0); g.lineTo(x + bar, y + h - r); g.arc(x + r, y + h - r, r, 0, Math.PI); g.closePath();
+      }
+      g.fill();
+    }
+  }
+  /* a new width (resize, rotation, a phone unfolding) means a new number of bars */
+  const widths = new ResizeObserver(all => all.forEach(e => draw(e.target.parentElement)));
+  waves().forEach(w => widths.observe(w.firstElementChild));
+  addEventListener('resize', () => waves().forEach(draw));
+
+  /* colour, times and the slider's words; the rise belongs to frame() */
   function paint() {
     waves().forEach(w => {
       const tr = data(w), all = mine(tr) ? length() : tr.duration;
       const t = drag && drag.w === w && drag.moved ? drag.t : mine(tr) ? at() : stored(tr);
       const total = clock(mine(tr) && audio.duration ? all : all - .5);
-      const bars = w.children, played = t > 0 ? Math.max(1, Math.round(t / all * bars.length)) : 0;
-      for (let i = 0; i < bars.length; i++) bars[i].classList.toggle('p', i < played);
+      w.part = t > 0 ? Math.min(1, t / all) : 0; draw(w);
       w.setAttribute('aria-valuemax', Math.floor(all)); w.setAttribute('aria-valuenow', Math.floor(t));
       w.setAttribute('aria-valuetext', `${clock(t)} / ${total}`);
       const block = w.closest('[data-listen]'); if (!block) return;
       const time = block.querySelector('.ln-time'), speed = block.querySelector('.ln-speed');
-      if (time) { time.dataset.length ??= time.textContent; const text = t > 0 || (mine(tr) && playing()) ? `${clock(t)} / ${total}` : time.dataset.length; if (time.textContent !== text) time.textContent = text; }
+      if (time) { const out = time.firstElementChild || time; time.dataset.length ??= out.textContent; const text = t > 0 || (mine(tr) && playing()) ? `${clock(t)} / ${total}` : time.dataset.length; if (out.textContent !== text) out.textContent = text; }
       if (speed) { speed.hidden = !(started && mine(tr)); speed.textContent = rate + '×'; speed.setAttribute('aria-label', `${SAY[tr.zh ? 'zh' : 'en'].speed}: ${rate}×`); }
     });
     document.dispatchEvent(new CustomEvent('listen', { detail: now && { key: now.key, zh: now.zh, t: at(), all: length(), playing: playing(), started } }));
@@ -249,8 +279,8 @@ function listener() {
     to: (tr, t) => { load(tr); seek(t); },
   };
 
-  /* While it plays the whole row breathes with the voice, most around the position: a loudness track (20 values a
-     second, made by audio.mjs) read at the audio's own clock. Each bar answers a little differently, as speech does. */
+  /* While it plays, the bars around the position rise a little with the voice: a loudness track (20 values a second,
+     made by audio.mjs) read at the audio's own clock. Each bar answers a little differently, as speech does. */
   let raf = 0, stamp = 0, clockNow = 0, alive = 0;
   const fetchLoud = tr => {
     if (!tr.loud || loud[tr.key] !== undefined || !waves().length) return;
@@ -268,32 +298,32 @@ function listener() {
     let moving = 0;
     waves().forEach(w => {
       const own = mine(data(w));
-      if (!own && !w.busy) return;
-      let stir = 0;
-      const bars = w.children, n = bars.length;
-      w.calm ??= [...bars].map(b => parseFloat(b.style.height)); w.cur ??= [...w.calm];
-      const head = own ? clockNow / length() * n : 0;
+      if ((!own && !w.busy) || !w.calm) return;
+      const n = w.n, head = own ? clockNow / length() * n : -99;
+      let stir = 0, changed = false;
       for (let i = 0; i < n; i++) {
-        const calm = w.calm[i], d = Math.abs(i + .5 - head), odd = (Math.sin((i + 1) * 12.9898) * 43758.5453 % 1 + 1) % 1;
-        const reach = own ? alive * (.7 + .3 * Math.exp(-((d / 12) ** 2))) : 0;
-        const e = reach && voice ? Math.min(1, Math.max(0, sample(voice, clockNow - .01 - odd * .08 - Math.min(d, 40) * .002) - .45) / .52) ** 1.4 : 0;
-        const full = 4 + e * 112 * (.62 + .5 * calm / 68) * (.82 + .36 * ((odd * 7) % 1));
-        const goal = Math.min(100, calm * (1 - reach) + reach * full);
-        const h = w.cur[i] + (goal - w.cur[i]) * (1 - Math.exp(-dt / (goal > w.cur[i] ? .025 + .025 * odd : .09 + .05 * odd)));
-        stir = Math.max(stir, Math.abs(h - calm));
-        if (Math.abs(h - w.cur[i]) > .1) { w.cur[i] = h; bars[i].style.height = h.toFixed(1) + '%'; }
+        const d = Math.abs(i + .5 - head);
+        if (d > 16 && !w.lift[i]) continue;
+        const odd = (Math.sin((i + 1) * 12.9898) * 43758.5453 % 1 + 1) % 1;
+        const e = voice && d <= 16 ? Math.min(1, Math.max(0, sample(voice, clockNow - .01 - odd * .08 - d * .004) - .45) / .52) ** 1.4 : 0;
+        const goal = alive * e * Math.exp(-((d / 7) ** 2)) * (.45 + .5 * ((odd * 7) % 1));
+        let v = w.lift[i] + (goal - w.lift[i]) * (1 - Math.exp(-dt / (goal > w.lift[i] ? .025 + .025 * odd : .09 + .05 * odd)));
+        if (v < .004 && goal < .004) v = 0;
+        if (v !== w.lift[i]) { w.lift[i] = v; changed = true; }
+        stir = Math.max(stir, v);
       }
-      w.busy = own || stir > .6; moving = Math.max(moving, stir);
+      if (changed) draw(w);
+      w.busy = stir > 0; moving = Math.max(moving, stir);
     });
     if (running) paintBars();
-    if (playing() || alive > .01 || moving > .6) raf = requestAnimationFrame(frame);
-    else { raf = 0; waves().forEach(w => w.calm?.forEach((h, i) => { w.cur[i] = h; w.children[i].style.height = h + '%'; })); }
+    if (playing() || alive > .01 || moving > .004) raf = requestAnimationFrame(frame);
+    else { raf = 0; waves().forEach(w => { if (w.lift) { w.lift.fill(0); w.busy = false; draw(w); } }); }
   }
   /* between two timeupdates the colour also follows the clock */
   let lastPlayed = -1;
   function paintBars() {
     const w = [...waves()].find(x => mine(data(x))); if (!w || drag?.moved) return;
-    const played = Math.max(1, Math.round(clockNow / length() * w.children.length));
+    const played = Math.max(1, Math.round(clockNow / length() * (w.n || 1)));
     if (played !== lastPlayed) { lastPlayed = played; paint(); }
   }
 
@@ -326,7 +356,7 @@ function listener() {
       return;
     }
     const w = waveOf(e);
-    if (w && e.pointerType === 'mouse') tip(w, e.clientX, hoverIcon(data(w)), false);
+    if (w && e.pointerType === 'mouse') { if (!w.over) { w.over = true; draw(w); } tip(w, e.clientX, hoverIcon(data(w)), false); }
   });
   const drop = (e, keep) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -337,7 +367,7 @@ function listener() {
   };
   document.addEventListener('pointerup', e => drop(e, true));
   document.addEventListener('pointercancel', e => drop(e, false));
-  document.addEventListener('pointerout', e => { const w = waveOf(e); if (w && !drag) tip(w, 0, null); });
+  document.addEventListener('pointerout', e => { const w = waveOf(e); if (!w || w.contains(e.relatedTarget)) return; w.over = false; draw(w); if (!drag) tip(w, 0, null); });
   document.addEventListener('click', e => {
     const b = e.target.closest?.('.play[data-track]'), w = waveOf(e);
     if (b) return toggle(data(b));

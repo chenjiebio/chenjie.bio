@@ -16,19 +16,8 @@ import { join } from 'node:path';
 const usage = 'Usage: node audio.mjs attach <post-id> <en|zh> <audio.mp3> <meta.json> | detach <post-id> <en|zh> | wave <post-id> <en|zh> | list';
 const fail = why => { console.error(why); process.exit(1); };
 const [action, id, lang, file, metaFile] = process.argv.slice(2);
+const { peaks } = await import('./wave.mjs');
 if (!['attach', 'detach', 'wave', 'list'].includes(action)) fail(usage);
-/* the loudness of the recording in 84 equal stretches, as bar heights from 12 to 100 (percent) */
-function peaks(path, bars = 84) {
-  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', path, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { maxBuffer: 1 << 29 });
-  const n = Math.floor(pcm.length / 2), loud = Array.from({ length: bars }, (_, b) => {
-    const a = Math.floor(b * n / bars), z = Math.floor((b + 1) * n / bars);
-    let sum = 0;
-    for (let i = a; i < z; i++) sum += pcm.readInt16LE(i * 2) ** 2;
-    return Math.sqrt(sum / Math.max(1, z - a));
-  });
-  const sorted = [...loud].sort((x, y) => x - y), low = sorted[Math.floor(bars * .02)], high = sorted[Math.ceil(bars * .98) - 1];
-  return loud.map(v => Math.round(12 + 88 * Math.min(1, Math.max(0, (v - low) / (high - low || 1)))));
-}
 /* the loudness 20 times a second, one byte each (0 = a pause): the waveform moves by it while the audio plays */
 function loudness(path) {
   const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', path, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { maxBuffer: 1 << 29 });
