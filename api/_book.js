@@ -179,7 +179,9 @@ function book() {
   const said = el('div', 'bksaid', { role: 'status' });
   const toc = el('ul', 'bktoc', { id: 'bktoc', 'aria-label': T.toc }); toc.hidden = true;
   const top = el('div', 'bktop'), right = el('div', 'bkright'), back = el('a', 'bkback', { href: '/blog' });
-  back.textContent = main.querySelector(':scope > .backtop a')?.textContent || '← Blog';
+  const link = main.querySelector(':scope > .backtop a');
+  back.textContent = link?.textContent || '← Back';
+  back.setAttribute('aria-label', link?.getAttribute('aria-label') || 'Back');
   if (language) right.append(language);
   top.append(back, right);
   const bar = el('div', 'bkfoot');

@@ -96,9 +96,11 @@ document.currentScript.previousElementSibling.addEventListener('submit',async e=
 /* Bilingual articles: an entry may carry a second version, entry.zh = { title, sub, html } (written by bilingual.mjs).
    The main fields are the English one, which is the default. Only such articles get a language switch. */
 const LANGS = {
-  en: { code: 'en', name: 'English', back: '← Blog', date: d => long(d) },
-  zh: { code: 'zh-CN', name: '中文', back: '← 博客', date: d => d.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日') },
+  en: { code: 'en', name: 'English', back: '← Back', date: d => long(d) },
+  zh: { code: 'zh-CN', name: '中文', back: '← 返回', date: d => d.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日') },
 };
+/* the way from an article back to the list; spoken without the arrow */
+const backLink = L => `<a href="/blog" aria-label="${L.back.slice(2)}">${L.back}</a>`;
 const LANG_CSS = `.post h1,.post h2{text-wrap:balance}.post p{text-wrap:pretty}.post .ph{display:inline-block}
 main.post:lang(zh){font-family:Inter,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC",sans-serif;font-weight:400;font-size:clamp(1.0625rem,.98rem + .35vw,1.125rem);line-height:1.9;line-break:strict;text-spacing-trim:trim-start;text-autospace:normal}
 .post:lang(zh) h2{font-family:Newsreader,Georgia,"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC",SimSun,serif;letter-spacing:0;line-break:strict}
@@ -173,7 +175,7 @@ async function bilingualPage(req, res, e) {
   const head = await articleHead(e, v, asked, L.date(e.date), links);
   const o = opening(e, v.html, asked === 'zh');
   const music = asked === 'en' ? listen.musicCredit((await listen.audioIndex(file))[`${id}-en`]) : '';
-  const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">${L.back}</a></p>${head}
+  const body = `<p class="backtop" data-cut="${o.cut}">${backLink(L)}</p>${head}
 ${asked === 'zh' ? zhBody(o.html) : o.html}
 ${o.credit}${music}
 <p class="tags">${tagLinks(e)}</p>
@@ -345,7 +347,7 @@ async function blog(req, res) {
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
     const o = opening(e, e.html, zh);
     const music = zh ? '' : listen.musicCredit((await listen.audioIndex(file))[`${e.id}-en`]);
-    const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">← Blog</a></p>${head}\n${o.html}\n${o.credit}${music}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`;
+    const body = `<p class="backtop" data-cut="${o.cut}">${backLink(zh ? LANGS.zh : LANGS.en)}</p>${head}\n${o.html}\n${o.credit}${music}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`;
     return res.send(page(e.title, asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta, lead: wxPicture(e.id) }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
