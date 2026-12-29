@@ -33,25 +33,55 @@ html.bk,html.bk body{overflow:hidden;overscroll-behavior:none;background:#f7f6f3
 /* no panning of any kind: nothing bounces, and sideways drags are ours to follow */
 html.bk body,html.bk main.post{touch-action:pinch-zoom}
 html.bk nav{display:none}
-html.bk main.post{position:fixed;z-index:1;left:0;top:0;width:100%;height:var(--bk-view);box-sizing:border-box;max-width:none;margin:0;padding:var(--bk-head) var(--bk-side) var(--bk-base);overflow:hidden;column-count:var(--bk-n);column-width:auto;column-gap:var(--bk-gap);column-fill:auto;scroll-behavior:auto;orphans:2;widows:2;background:#f7f6f3;overflow-wrap:break-word}
+html.bk main.post{position:fixed;z-index:1;left:0;top:0;width:100%;height:var(--bk-view);box-sizing:border-box;max-width:none;margin:0;padding:var(--bk-head) var(--bk-side) var(--bk-foot);overflow:hidden;column-count:var(--bk-n);column-width:auto;column-gap:var(--bk-gap);column-fill:auto;scroll-behavior:auto;orphans:2;widows:2;background:#f7f6f3;overflow-wrap:break-word}
 /* the centre fold is only hinted */
 html.bk.bk-two main.post{background:linear-gradient(90deg,transparent calc(50% - 40px),rgba(60,40,30,.022) calc(50% - 6px),rgba(60,40,30,.06) 50%,rgba(60,40,30,.012) calc(50% + 2px),transparent calc(50% + 26px)) #f7f6f3}
-html.bk .post:lang(en){font-family:Newsreader,Georgia,"Times New Roman",serif;font-weight:400;font-size:1.22rem;line-height:1.6;hyphens:manual}
-html.bk .post:lang(zh){font-size:1.0625rem;line-height:1.85}
-html.bk .post:lang(zh)>p.bk-just{text-align:justify}
-html.bk .post p,html.bk .post>ul,html.bk .post blockquote{margin-bottom:.9em}
-html.bk .post h2{margin:1.3em 0 .6em;font-size:1.55rem;break-after:avoid;break-inside:avoid}
-html.bk .post:lang(zh) h2{font-size:1.4rem}
-html.bk .post h3{margin:1.2em 0 .5em;break-after:avoid;break-inside:avoid}
-html.bk .post .bk-break{break-before:column;-webkit-column-break-before:always;margin-top:0}
-html.bk .post figure{margin:6px 0 1em;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
+/* ---- setting the text, by the language of the page. Everything counts in one line (--bk-line, whole pixels), so the
+   lines of two facing pages are level ---- */
+html.bk .post:lang(en){font-family:Newsreader,Georgia,"Times New Roman",serif;font-weight:400;font-size:1.22rem;line-height:var(--bk-line);hyphens:manual}
+/* Chinese: a Song face; quotes and dashes are taken from it too (see typeset). No large download: system fonts only */
+html.bk .post:lang(zh){font-family:Newsreader,"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC","Microsoft YaHei",serif;font-size:1.125rem;line-height:var(--bk-line);line-break:strict;text-spacing-trim:space-all;/* WebKit's own Han-Latin spacing drops lines off the grid after a page break: see typeset */text-autospace:no-autospace;font-synthesis-style:none}
+html.bk .post:lang(zh) :is(em,i,cite,address){font-style:normal;font-family:"Kaiti SC",STKaiti,KaiTi,"Songti SC",serif}
+html.bk .post .cq{font-family:"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC","PingFang SC","Microsoft YaHei",serif;font-variant-east-asian:full-width;line-height:0}
+/* punctuation takes half its width where two marks meet and at the edges of a line */
+html.bk .post .tr{margin-right:-.5em}
+/* at the end of a line WebKit ignores a negative margin but not negative spacing */
+html.bk .post .er{letter-spacing:-.5em}
+html.bk .post .tl,html.bk .post .el{margin-left:-.5em}
+/* curly quotes: Song faces draw them as narrow as Latin ones (--w, in ems), so they are made up to a full character,
+   or to half of one where marks are tightened */
+html.bk .post .qo{margin-left:calc((1 - var(--w,1)) * 1em)}html.bk .post .qc{margin-right:calc((1 - var(--w,1)) * 1em)}
+html.bk .post .qo.tl,html.bk .post .qo.el{margin-left:calc((.5 - var(--w,1)) * 1em)}html.bk .post .qc.tr{margin-right:calc((.5 - var(--w,1)) * 1em)}
+html.bk .post .qc.er{margin-right:0;letter-spacing:calc((.5 - var(--w,1)) * 1em)}
+html.bk .post .as{margin-right:.22em}
+/* Latin and digits in Chinese: a little larger, to look the size of the characters; long words may be divided */
+html.bk .post .lat{font-size:1.07em;line-height:0;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:7 4 3;-webkit-hyphenate-limit-before:4;-webkit-hyphenate-limit-after:3;-webkit-hyphenate-limit-lines:2}
+html.bk .post .keep{white-space:nowrap}
+/* names and other capitalized words are not divided */
+html.bk .post .nh.nh{hyphens:manual;-webkit-hyphens:manual}
+html.bk .post p,html.bk .post>ul,html.bk .post>ol,html.bk .post blockquote,html.bk .post pre{margin:0}
+html.bk .post>ul,html.bk .post>ol,html.bk .post>blockquote,html.bk .post>pre{margin:var(--bk-line) 0}
+html.bk .post:lang(zh)>p:not(.tags,.credit,.small,.large,.backtop),html.bk .post:lang(zh)>blockquote p{text-indent:2em;text-align:justify;text-wrap:wrap}
+html.bk .post:lang(en)>p:not(.tags,.credit,.small,.large,.backtop){text-wrap:wrap;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:8 4 3;-webkit-hyphenate-limit-before:4;-webkit-hyphenate-limit-after:3;-webkit-hyphenate-limit-lines:2}
+html.bk .post:lang(en)>p:not(.tags,.credit,.small,.large,.backtop)+p:not(.tags,.credit,.small,.large,.backtop){text-indent:1.2em}
+html.bk.bk-wide .post:lang(en)>p:not(.tags,.credit,.small,.large,.backtop){text-align:justify;hyphenate-limit-chars:7 4 3;-webkit-hyphenate-limit-before:4;-webkit-hyphenate-limit-after:3}
+/* a Chinese paragraph that could only be justified by pulling a line apart is set ragged (see loose) */
+html.bk .post:lang(zh)>p.bk-rag{text-align:left}
+/* headings: a line and a half above and half a line below, two whole lines in all; at the top of a page nothing above
+   and a whole line below */
+html.bk .post h2,html.bk .post:lang(zh) h2{margin:calc(var(--bk-line) * 1.5) 0 calc(var(--bk-line) * .5);font-size:1.5rem;line-height:var(--bk-line);break-after:avoid;break-inside:avoid;text-wrap:balance}
+html.bk .post:lang(zh) h2{font-size:1.35rem}
+html.bk .post h3{margin:calc(var(--bk-line) * 1.5) 0 calc(var(--bk-line) * .5);line-height:var(--bk-line);break-after:avoid;break-inside:avoid;text-wrap:balance}
+html.bk .post h2.bk-break,html.bk .post:lang(zh) h2.bk-break,html.bk .post h3.bk-break{margin-bottom:var(--bk-line)}
+html.bk .post .bk-break{break-before:column;-webkit-column-break-before:always;margin-top:0!important}
+html.bk .post figure{margin:var(--bk-line) 0 0;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
 html.bk .post figure img,html.bk .post>img,html.bk .post>p>img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(var(--bk-h) * .6);margin:0 auto;object-fit:contain;break-inside:avoid}
 html.bk .post figcaption{font-size:.84rem;line-height:1.5;break-before:avoid;text-align:left}
 html.bk .post iframe{max-height:calc(var(--bk-h) * .6);break-inside:avoid}
 html.bk .post pre{white-space:pre-wrap}
 
 /* ---- the head of the article, at the top of the first page like the start of a chapter ---- */
-html.bk .post .arthead{margin:0 0 1.5em;padding:0 0 1.2em;border-bottom:1px solid var(--line);break-inside:avoid;break-after:avoid}
+html.bk .post .arthead{margin:0;padding:0 0 1.2em;border-bottom:1px solid var(--line);break-inside:avoid;break-after:avoid}
 html.bk .post .arttop{min-height:0}
 html.bk .post .arthead h1{margin:10px 0 0;font-size:2.1rem;line-height:1.15;hyphens:manual}
 html.bk .post .arthead h1 .rest{margin-top:8px;font-size:1.25rem;line-height:1.35}
@@ -105,11 +135,13 @@ html.bk .bkfade{animation:bk-fade .2s ease-out}
 }
 @media screen and (max-width:600px){
 .bkright{gap:2px;margin-right:0}
-html.bk .post .arthead{margin-bottom:1.2em;padding-bottom:1em}
+html.bk .post .arthead{padding-bottom:1em}
 html.bk .post .arthead h1{font-size:1.65rem}html.bk .post .arthead h1 .rest{font-size:1.08rem}
 html.bk .post:lang(zh) .arthead h1{font-size:1.45rem}html.bk .post:lang(zh) .arthead h1 .rest{font-size:1rem}
 html.bk .bktop,html.bk .bkfoot{padding:0 calc(var(--bk-side) - 12px);font-size:.8rem}
-html.bk .post:lang(en){font-size:1.13rem;line-height:1.55}
+html.bk .post:lang(en){font-size:1.13rem}
+html.bk .post:lang(zh){font-size:1.0625rem}
+html.bk .post h2,html.bk .post:lang(zh) h2{font-size:1.3rem}
 }
 @media screen and (prefers-reduced-motion:reduce){.bkprog i{transition:none}html.bk .bkfade{animation:none}}`;
 
@@ -156,8 +188,189 @@ function book() {
   if (!heads.length) contents.style.visibility = 'hidden';
   main.after(top, toc, bar, said);
   document.body.append(edge);
-  if (zh) main.querySelectorAll(':scope > p:not(.tags):not(.credit)').forEach(p => { if (p.textContent.length > 30 && !/[A-Za-z][A-Za-z'’.-]* +[A-Za-z]/.test(p.textContent)) p.classList.add('bk-just'); });
 
+  /* ---------- typesetting ----------
+     Only spans are added around characters: the text itself, and so saved places, find-in-page and copying, stay as
+     they are. */
+  const HAN = /[\u3400-\u9fff\uf900-\ufaff]/, LATIN = /[A-Za-z0-9\u00c0-\u024f]/;
+  const CLOSE = /[\uff0c\u3002\u3001\uff1a\uff1b\uff01\uff1f\uff09\u300b\u300d\u300f\u3009\u3011\u201d\u2019]/, OPEN = /[\uff08\u300a\u300c\u300e\u3008\u3010\u201c\u2018]/;
+  /* every character of a block with the text node it is in */
+  function chars(e) {
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), list = [];
+    for (let n; (n = walk.nextNode());) if (!n.parentElement.closest('script,style,code,pre,.vh')) for (let i = 0; i < n.length; i++) list.push({ n, i, c: n.data[i] });
+    return list;
+  }
+  /* puts each listed character into a span of its own (the list is in reading order: the last is cut off first) */
+  function wrap(list) {
+    for (let k = list.length - 1; k >= 0; k--) {
+      const q = list[k], up = q.n.parentElement;
+      if (up.dataset.ch !== undefined) { q.span = up; up.classList.add(...q.cls); continue; }
+      const one = q.n.splitText(q.i); if (one.length > 1) one.splitText(1);
+      const span = q.span = el('span', q.cls.join(' '), { 'data-ch': '' });
+      one.replaceWith(span); span.append(one);
+    }
+  }
+  const prose = () => blocks.flatMap(e => e.matches('p,h2,h3,figure,ul,ol,blockquote,.arthead') ? [...(e.matches('p,h2,h3') ? [e] : e.querySelectorAll('p,li,h1,figcaption'))] : []).filter(e => !e.matches('.tags'));
+  function capitals(e) {
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), texts = [];
+    for (let n; (n = walk.nextNode());) if (!n.parentElement.closest('script,style,code,pre,.vh,.keep')) texts.push(n);
+    for (const n of texts) for (const m of [...n.data.matchAll(/(?<!\p{L})\p{Lu}\p{L}{4,}/gu)].reverse()) {
+      const word = n.splitText(m.index); word.splitText(m[0].length);
+      const span = el('span', 'nh'); word.replaceWith(span); span.append(word);
+    }
+  }
+  function latin(e) {
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), texts = [];
+    for (let n; (n = walk.nextNode());) if (!n.parentElement.closest('script,style,code,pre,.vh')) texts.push(n);
+    for (const n of texts) {
+      /* from the last word back, so the earlier positions stay true */
+      for (const m of [...n.data.matchAll(/[A-Za-z0-9\u00c0-\u024f]+(?:['\u2019.\-][A-Za-z0-9\u00c0-\u024f]+)*/g)].reverse()) {
+        const word = n.splitText(m.index); word.splitText(m[0].length);
+        const span = el('span', 'lat', { lang: 'en' }); word.replaceWith(span); span.append(word);
+      }
+    }
+  }
+  /* a paragraph never ends on a line of one character */
+  function lastTwo(p) {
+    const all = chars(p);
+    let k = all.length - 1;
+    for (let han = 0; k >= 0; k--) if (HAN.test(all[k].c) && ++han === 2) break;
+    if (k < 0 || all.length - k > 8) return;
+    const range = document.createRange(); let from = all[k].n; while (from.parentNode !== p) from = from.parentNode;
+    if (from === all[k].n) range.setStart(from, all[k].i); else range.setStartBefore(from);
+    range.setEndAfter(p.lastChild);
+    /* not through the middle of another element */
+    const span = el('span', 'keep');
+    try { range.surroundContents(span); } catch {}
+  }
+  function typeset() {
+    if (!zh) {
+      /* no paragraph ends on a single word */
+      for (const p of blocks.filter(e => e.matches('p:not(.tags,.credit,.small,.large,.backtop)'))) {
+        const n = p.lastChild; if (n?.nodeType !== 3) continue;
+        const m = /(?<=\s)\S+[ ]+\S+\s*$/.exec(n.data); if (!m || m[0].trim().length > 24) continue;
+        const tail = n.splitText(m.index), span = el('span', 'keep'); tail.replaceWith(span); span.append(tail);
+      }
+      for (const p of prose()) capitals(p);
+      return;
+    }
+    /* how wide the font in use draws each curly quote */
+    const probe = el('span', 'cq'), widths = {}; main.append(probe);
+    for (const c of '\u201c\u201d\u2018\u2019') { probe.textContent = c; widths[c] = Math.min(1, probe.getBoundingClientRect().width / parseFloat(getComputedStyle(probe).fontSize)); }
+    probe.remove();
+    /* the server keeps a Chinese paragraph's last few characters together, which can leave the line before very
+       loose; here two are enough (lastTwo) */
+    main.querySelectorAll('p > .nw').forEach(s => { const p = s.parentElement; s.replaceWith(...s.childNodes); p.normalize(); });
+    for (const e of prose()) {
+      latin(e);
+      e.querySelectorAll('.lat').forEach(w => { if (/^\p{Lu}/u.test(w.textContent)) w.classList.add('nh'); });
+      const all = chars(e), marked = [];
+      all.forEach((q, k) => {
+        const { c } = q, a = all[k - 1]?.c || '', z = all[k + 1]?.c || '', cls = [];
+        const ours = !(/[\u2019\u00b7]/.test(c) && LATIN.test(a) && LATIN.test(z));
+        if (/[\u201c\u201d\u2018\u2019\u2014\u2026\u00b7]/.test(c) && ours) cls.push('cq');
+        if (c in widths && ours) cls.push(OPEN.test(c) ? 'qo' : 'qc');
+        if (CLOSE.test(c) && (CLOSE.test(z) || OPEN.test(z))) cls.push('tr');
+        /* an opening mark after another, or starting an indented paragraph, would look like a wider gap */
+        if (OPEN.test(c) && (OPEN.test(a) || !k && e.tagName === 'P')) cls.push('tl');
+        /* a little space where Chinese meets Latin or digits, only where none was typed */
+        if (HAN.test(c) && LATIN.test(z) || LATIN.test(c) && HAN.test(z)) cls.push('as');
+        if (cls.length) marked.push(Object.assign(q, { cls }));
+      });
+      wrap(marked);
+      for (const q of marked) if (q.c in widths) q.span.style.setProperty('--w', widths[q.c]);
+      if (e.matches('p')) lastTwo(e);
+    }
+  }
+  /* Chinese, after the lines are broken: a mark that ends a line, or an opening mark that starts one, gives up its
+     blank half, so both edges of the page are straight. A change that would move the mark to another line is undone. */
+  function edges() {
+    if (!zh) return;
+    const range = document.createRange();
+    const box = q => { range.setStart(q.n, q.i); range.setEnd(q.n, q.i + 1); return [...range.getClientRects()].find(r => r.width > 0); };
+    const apart = (x, y) => Math.abs(x.top - y.top) > x.height * .6 || Math.abs(x.left - y.left) > unit * .9;
+    for (const p of blocks.filter(e => e.matches('p:not(.tags,.credit,.small,.large,.backtop)'))) {
+      const all = chars(p), found = [];
+      all.forEach((q, k) => {
+        const end = CLOSE.test(q.c), start = OPEN.test(q.c), other = all[end ? k + 1 : k - 1];
+        if (!(end || start) || !other || q.n.parentElement.matches('.tr,.tl')) return;
+        const x = box(q), y = box(other);
+        if (x && y && apart(x, y)) found.push(Object.assign(q, { cls: [end ? 'er' : 'el'], k, end }));
+      });
+      if (!found.length) continue;
+      wrap(found);
+      const now = chars(p), at = k => { const q = now[k]; return q && box(q); };
+      for (const q of found) {
+        const x = at(q.k), y = at(q.end ? q.k + 1 : q.k - 1);
+        if (!x || !y || !apart(x, y)) q.span.classList.remove(...q.cls);
+      }
+    }
+  }
+  /* Chinese: which paragraphs would have a line stretched by more than 2px a character (a word space by more than
+     3px)? Each character's width justified is compared with its width ragged; the lines break in the same places. */
+  function loose() {
+    if (!zh) return;
+    const range = document.createRange();
+    const body = blocks.filter(e => e.matches('p:not(.tags,.credit,.small,.large,.backtop)')).map(p => ({ p, all: chars(p) }));
+    const widths = all => all.map(q => { range.setStart(q.n, q.i); range.setEnd(q.n, q.i + 1); return [...range.getClientRects()].reduce((w, r) => Math.max(w, r.width), 0); });
+    for (const b of body) b.justified = widths(b.all);
+    for (const b of body) b.p.classList.add('bk-rag');
+    for (const b of body) b.ragged = widths(b.all);
+    for (const b of body) if (!b.all.some((q, k) => b.ragged[k] && b.justified[k] - b.ragged[k] > (/\s/.test(q.c) ? 3 : 2))) b.p.classList.remove('bk-rag');
+    /* a ragged paragraph has no edge to trim to */
+    for (const b of body) if (b.p.classList.contains('bk-rag')) b.p.querySelectorAll('.er,.el').forEach(e => e.classList.remove('er', 'el'));
+  }
+  /* WebKit counts punctuation among the letters it must leave after a division, and Chrome has no limit on divisions in
+     a row: after the lines are broken, a word divided with fewer than four letters before or three after, or for the
+     third line running, is kept whole */
+  function divisions() {
+    const range = document.createRange(), letter = /\p{L}/u;
+    const box = q => { range.setStart(q.n, q.i); range.setEnd(q.n, q.i + 1); return [...range.getClientRects()].filter(r => r.width > 0).at(-1); };
+    for (const p of blocks.filter(e => e.matches('p:not(.tags,.credit,.small,.large,.backtop)'))) {
+      if (zh && !p.querySelector('.lat')) continue;
+      for (let again = 0; again < 8; again++) {
+        const all = chars(p);
+        let run = 0, before = null, bad = -1;
+        for (let k = 0; k < all.length && bad < 0; k++) {
+          const b = box(all[k]); if (!b) continue;
+          if (before && Math.abs(b.top - before.box.top) > b.height * .6) {
+            const divided = before.k === k - 1 && letter.test(all[k - 1].c) && letter.test(all[k].c);
+            run = divided ? run + 1 : 0;
+            if (divided) {
+              let from = k - 1, to = k;
+              while (from > 0 && letter.test(all[from - 1].c)) from--;
+              while (to < all.length - 1 && letter.test(all[to + 1].c)) to++;
+              if (k - from < 4 || to - k + 1 < 3 || run > 2) bad = k;
+            }
+          }
+          before = { k, box: b };
+        }
+        if (bad < 0) break;
+        const { n, i } = all[bad];
+        let from = i, to = i;
+        while (from > 0 && letter.test(n.data[from - 1])) from--;
+        while (to < n.length && letter.test(n.data[to])) to++;
+        const word = n.splitText(from); word.splitText(to - from);
+        const span = el('span', 'nh'); word.replaceWith(span); span.append(word);
+      }
+    }
+  }
+  /* what is not a line of text (the head of the article, a picture) is made up to a whole number of lines */
+  function snap(line) {
+    const stop = tail > 0 ? tail - 1 : blocks.length;
+    blocks.slice(0, stop).forEach(e => {
+      const head = e.matches('.arthead');
+      if (!head && !e.matches('figure,pre,iframe,img')) return;
+      const height = e.getBoundingClientRect().height, room = Math.ceil((height + line * (head ? .6 : .3)) / line - .01) * line - height;
+      e.style[head ? 'marginBottom' : 'paddingBottom'] = room + 'px';
+      /* the space under the head of the article is all of the space above its first heading */
+      if (head) {
+        /* a heading right under it has its half line below: the other half goes here (two margins would not add up) */
+        const under = blocks.slice(blocks.indexOf(e) + 1).find(x => x.getClientRects().length);
+        if (under) { under.style.marginTop = '0'; if (under.matches('h2,h3')) e.style.marginBottom = room + line / 2 + 'px'; }
+      }
+    });
+  }
   /* ---------- where things are ---------- */
   let on = false, per = 1, pages = 1, spread = 0, stride = 1, unit = 1, side = 0, at = { b: 0, f: 0 };
   const spreads = () => Math.max(1, Math.ceil(pages / per));
@@ -170,7 +383,7 @@ function book() {
     return [...e.getClientRects()].filter(x => x.height > 0);
   };
   const origin = () => main.getBoundingClientRect().left + side - main.scrollLeft;
-  const column = rect => Math.max(0, Math.floor((rect.left - origin() + Math.min(side, 8)) / unit));
+  const column = rect => Math.max(0, Math.floor((rect.left - origin() + Math.min(side, 16)) / unit));
   const firstColumn = e => { const r = rects(e); return r.length ? column(r[0]) : null; };
   const lastColumn = e => { const r = rects(e); return r.length ? Math.max(...r.map(column)) : null; };
   /* the column a character of a block is in */
@@ -191,6 +404,16 @@ function book() {
     if (f > 0 && e.textContent) { const c = charColumn(e, Math.min(e.textContent.length - 1, Math.round(f * e.textContent.length))); if (c !== null) return c; }
     for (let i = blocks.indexOf(e); i < blocks.length; i++) { const c = firstColumn(blocks[i]); if (c !== null) return c; }
     return 0;
+  }
+  /* a paragraph with just its first line at the foot of a page, or too short to leave two lines on each */
+  function stranded(e) {
+    const lines = [];
+    for (const r of rects(e)) {
+      const c = column(r), mid = r.top + r.height / 2;
+      if (!lines.some(l => l.c === c && Math.abs(l.mid - mid) < r.height * .6)) lines.push({ c, mid });
+    }
+    const first = lines.filter(l => l.c === lines[0]?.c).length;
+    return lines.length > first && (first < 2 || lines.length < 4);
   }
   /* what is at the top of the left-hand page */
   function anchorOf(s) {
@@ -217,6 +440,9 @@ function book() {
   function dockHeight() { const p = document.getElementById('player'); return p && !p.hidden ? p.offsetHeight : 0; }
   /* undo what a layout put on the article itself */
   function reset() {
+    main.querySelectorAll('.er,.el,.bk-rag').forEach(e => e.classList.remove('er', 'el', 'bk-rag'));
+    for (const e of main.querySelectorAll(':scope > .arthead, :scope > figure, :scope > pre, :scope > iframe, :scope > img')) e.style.marginBottom = e.style.paddingBottom = '';
+    main.querySelectorAll(':scope > h2, :scope > p').forEach(e => { e.style.marginTop = ''; });
     main.querySelectorAll('.bk-break,.bk-last').forEach(e => e.classList.remove('bk-break', 'bk-last'));
     for (const e of main.querySelectorAll(':scope > .share, :scope > .credit, :scope > p.small')) e.style.width = '';
     main.querySelectorAll('img').forEach(i => { i.style.maxHeight = ''; });
@@ -229,11 +455,18 @@ function book() {
     const vw = root.clientWidth, vh = stable(), small = vw < 600, dock = dockHeight(), view = vh - dock;
     per = vw >= 1100 && vw > vh ? 2 : 1;
     root.classList.toggle('bk-two', per === 2);
+    root.classList.toggle('bk-wide', !small);
     stride = vw; unit = vw / per;
-    const cw = Math.floor(per === 2 ? Math.min(552, unit - 2 * Math.max(56, unit * .11)) : Math.min(600, vw - 2 * (small ? 22 : 56)));
+    const fs = parseFloat(getComputedStyle(main).fontSize), line = Math.round(fs * (zh ? 1.8 : small ? 1.55 : 1.6));
+    const most = Math.floor(per === 2 ? Math.min(zh ? 552 : 590, unit - 2 * Math.max(56, unit * .11)) : Math.min(600, vw - 2 * (small ? 22 : 56)));
+    /* a Chinese line is a whole number of characters, so that plain lines need no stretching */
+    const cw = zh ? Math.ceil(Math.floor(most / fs) * fs) : Math.min(most, Math.floor(30 * fs));
     side = (unit - cw) / 2;
-    const headH = small ? 52 : Math.round(Math.min(80, Math.max(52, view * .09))), base = small ? 56 : Math.round(Math.min(80, Math.max(56, view * .09)));
-    const h = Math.max(120, view - headH - base);
+    const top0 = small ? 52 : Math.round(Math.min(80, Math.max(52, view * .09))), base = small ? 56 : Math.round(Math.min(80, Math.max(56, view * .09)));
+    /* a page holds a whole number of lines; what is left over is shared between the margins */
+    const h = Math.max(4, Math.floor((view - top0 - base) / line)) * line;
+    const headH = top0 + Math.max(0, Math.floor((view - top0 - base - h) / 2));
+    set('--bk-line', line + 'px'); set('--bk-foot', Math.max(0, view - headH - h) + 'px');
     set('--bk-dock', dock + 'px'); set('--bk-view', view + 'px'); set('--bk-n', per); set('--bk-h', h + 'px');
     set('--bk-head', headH + 'px'); set('--bk-base', base + 'px'); set('--bk-side', side + 'px'); set('--bk-gap', side * 2 + 'px');
     set('--bk-unit', unit + 'px'); set('--bk-cw', cw + 'px');
@@ -249,17 +482,32 @@ function book() {
       const prior = blocks[i - 1], c = lastColumn(prior);
       if (c === null || firstColumn(f) === c) return;
       const floor = main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).paddingTop) + h;
-      const free = floor - Math.max(...rects(prior).filter(r => column(r) === c).map(r => r.bottom)) - 34;
+      const free = Math.floor((floor - Math.max(...rects(prior).filter(r => column(r) === c).map(r => r.bottom)) - line) / line) * line - line * .3;
       if (free < Math.max(170, h * .28)) return;
       fit(f, free);
       const img = f.querySelector('img');
       if (firstColumn(f) !== c || img && img.getBoundingClientRect().height < Math.max(170, h * .26)) fit(f, h);
     });
-    /* no heading left behind at the foot of a page */
+    snap(line);
+    divisions();
+    edges();
+    loose();
+    /* no heading left behind at the foot of a page, and no first line of a paragraph (WebKit does not always keep to
+       its orphans rule) */
     for (let i = 0; i < blocks.length - 1; i++) {
       const e = blocks[i];
-      if (!/^H[23]$/.test(e.tagName)) continue;
-      if (lastColumn(e) !== firstColumn(blocks[i + 1])) e.classList.add('bk-break');
+      if (/^H[23]$/.test(e.tagName)) {
+        /* by the next block's first letter: WebKit may leave an empty piece of a paragraph on the page before */
+        const under = blocks[i + 1], col = under.matches('p,h3') && under.textContent.trim() ? charColumn(under, 0) : firstColumn(under);
+        if (lastColumn(e) !== col) e.classList.add('bk-break');
+        /* at the top of a page it stands level with the facing page (WebKit can carry the space over) */
+        /* (a forced break, not just no margin: without the space it could slip back under the page before) */
+        if (i && firstColumn(e) > lastColumn(blocks[i - 1])) e.classList.add('bk-break');
+      }
+      else if (e.matches('p:not(.tags,.credit,.small,.large,.backtop)') && stranded(e)) {
+        const head = blocks[i - 1]?.matches('h2,h3') ? blocks[i - 1] : null;
+        (head || e).classList.add('bk-break');
+      }
     }
     closing(h);
     pages = 1 + Math.max(0, ...blocks.map(e => lastColumn(e) ?? 0));
@@ -558,6 +806,7 @@ function book() {
     await ready();
     on = true;
     root.classList.add('bk');
+    typeset();
     layout();
     await ready(); /* laying out may have asked for more fonts */
     layout();
