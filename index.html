@@ -1038,5 +1038,11 @@ v.addEventListener('click',e=>step());
 v.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();step()}});
 })();
 </script>
+<script>
+/* a link straight to a section (/#contact): pictures and fonts that arrive late move it, so line it up again once they are in */
+(()=>{const t=location.hash&&document.getElementById(location.hash.slice(1)),n=performance.getEntriesByType('navigation')[0];if(!t||n&&n.type!=='navigate')return;let touched=false;
+['wheel','touchstart','keydown','pointerdown'].forEach(e=>addEventListener(e,()=>touched=true,{once:true,passive:true}));
+addEventListener('load',()=>[0,600].forEach(ms=>setTimeout(()=>{if(!touched)t.scrollIntoView({behavior:'instant'})},ms)))})();
+</script>
 </body>
 </html>
