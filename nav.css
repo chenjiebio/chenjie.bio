@@ -1,5 +1,7 @@
 /* The navigation, the same on every page: the selected item is the only filled one, and the phone menu fills the screen. */
 html:not(.bk){scrollbar-gutter:stable}
+/* solid, so nothing scrolled beneath can tint it */
+html body nav{background:var(--cream);backdrop-filter:none;-webkit-backdrop-filter:none}
 html body nav .links a{text-decoration:none;-webkit-tap-highlight-color:transparent}
 html body nav .links a:hover{background:transparent;color:var(--berry)}
 @media(hover:hover){html body nav .links a:hover{background:rgba(189,0,92,.08)}}
