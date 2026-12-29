@@ -293,7 +293,7 @@ async function blog(req, res) {
     const index = await listen.audioIndex(read), posts = items.map(i => cardData(i.e, lang, index));
     const links = Object.entries(LANGS).filter(([k]) => k === 'en' || items.some(i => i.e[k])).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog?lang=${k}`, current: k === lang }));
     body += listen.blogList(posts, menuFor, links.length > 1 ? listen.langMenu(lang, links) : '')
-      + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.playerAssets() : ''}`;
+      + `<style>${SHARE_CSS}</style>${listen.cardAssets()}${SHARE_JS}${posts.some(p => p.audio) ? listen.listenAssets() : ''}`;
   } else body += years(items, true);
   if (!items.length) body += '<p class="soon">Nothing here yet.</p>';
   res.send(page(title, body, 'allpubs', !notes));

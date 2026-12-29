@@ -21,16 +21,15 @@ From a WAV: `ffmpeg -i in.wav -af loudnorm=I=-16:TP=-1 -ar 44100 -ac 1 -b:a 96k 
 - `chapters`: `start` in seconds, rising. `title` may be left out when there is exactly one chapter per `##` section
   of the article, or one more than that (the first being the introduction): the headings are used.
   `"chapters": []` gives no chapter list.
-- `aiVoice`: the site says "Read by an AI voice" (AI 语音朗读) wherever the audio is offered. Add `"aiVoice": false`
-  for a recording made by a person.
+- `aiVoice`: kept in the store (`false` for a recording made by a person); the pages do not show it.
 
 ## Attach
 In the site folder:
 
     node audio.mjs attach human-intelligence-vacuum en human-intelligence-vacuum.en.mp3 human-intelligence-vacuum.en.json
 
-The waveform on /blog is measured from the file as it is attached (`node audio.mjs wave <post-id> <en|zh>`
-measures it again). No deploy is needed. The play button, the player and `https://chenjie.bio/podcast/<en|zh>.xml` appear at once.
+The waveform and the loudness track it moves by are measured from the file as it is attached
+(`node audio.mjs wave <post-id> <en|zh>` measures them again). No deploy is needed. The play button, the waveform and `https://chenjie.bio/podcast/<en|zh>.xml` appear at once.
 Running it again replaces the audio; `node audio.mjs detach <post-id> <en|zh>` removes it.
 
 ## Where the audio lives

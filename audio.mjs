@@ -2,7 +2,7 @@
    for a post that is already published.
      node audio.mjs attach <post-id> <en|zh> <audio.mp3> <meta.json>
      node audio.mjs detach <post-id> <en|zh>
-     node audio.mjs wave <post-id> <en|zh>     measures the waveform again from the attached file
+     node audio.mjs wave <post-id> <en|zh>     measures the waveform and loudness track again from the attached file
      node audio.mjs list
    Run from the site folder. Without BLOB_READ_WRITE_TOKEN in the environment it pulls the production variables
    into a temporary folder and deletes them straight away. */
@@ -29,6 +29,22 @@ function peaks(path, bars = 84) {
   const sorted = [...loud].sort((x, y) => x - y), low = sorted[Math.floor(bars * .02)], high = sorted[Math.ceil(bars * .98) - 1];
   return loud.map(v => Math.round(12 + 88 * Math.min(1, Math.max(0, (v - low) / (high - low || 1)))));
 }
+/* the loudness 20 times a second, one byte each (0 = a pause): the waveform moves by it while the audio plays */
+function loudness(path) {
+  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', path, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { maxBuffer: 1 << 29 });
+  const step = 400, n = Math.ceil(pcm.length / 2 / step), db = Array.from({ length: n }, (_, f) => {
+    let sum = 0, count = 0;
+    for (let i = f * step; i < Math.min((f + 1) * step, Math.floor(pcm.length / 2)); i++, count++) sum += pcm.readInt16LE(i * 2) ** 2;
+    return 10 * Math.log10(sum / Math.max(1, count) / 32768 ** 2 + 1e-10);
+  });
+  const top = [...db].sort((a, b) => a - b)[Math.floor(n * .97)];
+  return Buffer.from(db.map(v => Math.round(255 * Math.min(1, Math.max(0, (v - (top - 30)) / 30)))));
+}
+async function putLoud(path, key) {
+  const data = loudness(path), name = `audio/${key}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.loud`;
+  await put(name, data, { access: 'private', allowOverwrite: true, contentType: 'application/octet-stream' });
+  return name;
+}
 if (action !== 'list' && !(/^[a-z0-9-]{1,40}$/.test(id || '') && /^(en|zh)$/.test(lang || ''))) fail(usage);
 if (action === 'attach' && !(file && metaFile)) fail(usage);
 
@@ -45,7 +61,7 @@ const read = async path => {
 };
 const index = JSON.parse(await read('audio/index.json') || '{}');
 if (action === 'list') { console.log(JSON.stringify(index, null, 2)); process.exit(0); }
-const key = `${id}-${lang}`, old = index[key];
+const key = `${id}-${lang}`, old = index[key], before = old && { ...old };
 
 if (action === 'wave') {
   if (!old) fail(`${key} has no audio`);
@@ -53,6 +69,7 @@ if (action === 'wave') {
   try {
     writeFileSync(join(dir, 'a.mp3'), Buffer.from(await new Response(r.stream).arrayBuffer()));
     old.peaks = peaks(join(dir, 'a.mp3'));
+    old.loud = await putLoud(join(dir, 'a.mp3'), key);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 } else if (action === 'detach') {
   if (!old) fail(`${key} has no audio`);
@@ -83,9 +100,9 @@ if (action === 'wave') {
   });
   const path = `audio/${key}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.mp3`;
   await put(path, data, { access: 'private', allowOverwrite: true, contentType: 'audio/mpeg', multipart: data.length > 8e6 });
-  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, peaks: peaks(file), ...(meta.aiVoice === false && { aiVoice: false }), added: new Date().toISOString() };
+  index[key] = { file: path, bytes: data.length, duration: Math.round(duration), chapters, peaks: peaks(file), loud: await putLoud(file, key), ...(meta.aiVoice === false && { aiVoice: false }), added: new Date().toISOString() };
 }
 await put('audio/index.json', JSON.stringify(index), { access: 'private', allowOverwrite: true, contentType: 'application/json' });
-if (old && old.file !== index[key]?.file) await del(old.file);
+for (const part of ['file', 'loud']) if (before?.[part] && before[part] !== index[key]?.[part]) await del(before[part]);
 if (action === 'wave') { console.log(`Waveform of ${key}: ${old.peaks.join(' ')}`); process.exit(0); }
 console.log(action === 'detach' ? `Removed the audio of ${key}` : `Attached to ${key}: ${index[key].duration} s, ${index[key].chapters.length} chapters. https://chenjie.bio/blog/${id}?lang=${lang}`);
