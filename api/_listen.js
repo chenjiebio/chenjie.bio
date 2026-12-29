@@ -65,8 +65,11 @@ const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 /* a square on phones, 3:2 elsewhere; the first two are wanted at once, the rest when they come near */
 const picture = (p, i) => `<a class="bl-pic" href="${p.href}" tabindex="-1"${p.cover.full ? ` title="${esc(p.cover.full)}"` : ''}><picture><source media="(max-width:700px)" srcset="${p.cover.small} 1x, ${p.cover.mid} 2x"><img src="${p.cover.wideSmall}" width="900" height="600"${i > 1 ? ' loading="lazy"' : ''} decoding="async" alt="${esc(p.cover.alt)}"></picture></a>`;
 const recording = p => `<div class="bl-listen" data-listen>${waveform(p)}<span class="ln-time">${TEXT[p.lang].min(minutes(p.audio.duration))}</span><button type="button" class="ln-speed" hidden>1×</button><p class="ln-said" role="status"></p></div>`;
+/* "Title, year. Maker": the maker moves to the next line as one piece when the line is narrow. After the year if
+   there is one (a maker may have initials), else after the last full stop; anything else wraps as usual */
+const kept = credit => credit.replace(/^(.*?\d{4}\)?\.|.*\.)\s+([^.]*(?:\b[A-Z]\.[^.]*)*)$/, '$1 <span class="bl-maker">$2</span>');
 const row = (p, box, i) => `<article class="bl-row${p.cover ? '' : ' nopic'}" ${attr(p)}>
-${p.cover ? `<div class="bl-shot"><div class="bl-frame">${picture(p, i)}${playButton(p)}</div>${p.cover.credit ? `<p class="bl-credit" title="${esc(p.cover.full)}">${p.cover.credit}</p>` : ''}</div>` : ''}
+${p.cover ? `<div class="bl-shot"><div class="bl-frame">${picture(p, i)}${playButton(p)}</div>${p.cover.credit ? `<p class="bl-credit" title="${esc(p.cover.full)}">${kept(p.cover.credit)}</p>` : ''}</div>` : ''}
 <div class="bl-words"><p class="bl-date">${p.date}</p>
 <h2 class="bl-title"><a href="${p.href}">${esc(p.main)}</a></h2>
 ${p.rest ? `<p class="bl-sub"><a href="${p.href}" tabindex="-1">${esc(p.rest)}</a></p>` : ''}</div>
@@ -117,7 +120,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .allpubs:has(.bl){padding-top:20px;padding-bottom:60px}
 .bl .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .bl .bl-row{display:grid;grid-template-columns:clamp(240px,29vw,360px) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:clamp(24px,3vw,48px);margin:0;padding:32px 0;border-bottom:1px solid var(--line)}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
-.bl-shot{grid-row:1/3;align-self:start;min-width:0}.bl-frame{position:relative}.bl .bl-credit{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:7px 0 0;font:400 11.5px/1.45 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-pic{display:block;aspect-ratio:3/2;border-radius:4px;overflow:hidden;background:#000}.bl-pic picture{display:contents}.bl-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:55% 60%}
+.bl-shot{grid-row:1/3;align-self:start;min-width:0}.bl-frame{position:relative}.bl-maker{display:inline-block}.bl .bl-credit{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:7px 0 0;font:400 11.5px/1.45 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-pic{display:block;aspect-ratio:3/2;border-radius:4px;overflow:hidden;background:#000}.bl-pic picture{display:contents}.bl-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:55% 60%}
 .bl-shot .play{position:absolute;left:16px;bottom:16px;width:52px;height:52px;background:var(--cream);color:var(--berry);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .bl-shot .play svg{width:22px;height:22px}@media(hover:hover){.bl-shot .play:hover{background:#fff}}
 .bl-words{min-width:0;overflow-wrap:break-word}
@@ -134,7 +137,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl-line .sharemenu summary{justify-content:center;width:44px;margin-right:-13px}.bl-line .sharemenu summary span{display:none}
 .bl .bl-more{margin:28px 0 0;font:400 14px/1 Inter,sans-serif}.bl-more a{display:inline-flex;align-items:center;min-height:44px;color:var(--berry);text-decoration:none}@media(hover:hover){.bl-more a:hover{color:var(--orange)}}
 @media(max-width:700px){.bl .bl-row{grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:20px 0}.bl .bl-row.nopic{grid-template-columns:minmax(0,1fr)}
-.bl-shot{grid-row:1}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;font-size:11px;line-height:1.35}
+.bl-shot{grid-row:1}.bl-pic{aspect-ratio:1}.bl .bl-credit{-webkit-line-clamp:3;margin-right:-11px;font-size:11px;line-height:1.35}
 .bl-shot .play{left:8px;bottom:8px;width:36px;height:36px}.bl-shot .play::before{content:"";position:absolute;inset:-4px;border-radius:50%}.bl-shot .play svg{width:16px;height:16px}
 .bl .bl-date{font-size:11px}.bl .bl-title{margin:6px 0 4px;font-size:22px;text-wrap:pretty}.bl .bl-sub{font-size:16px}
 .bl-line{grid-column:1/-1;gap:12px;padding-top:6px}.bl-listen{column-gap:12px}
