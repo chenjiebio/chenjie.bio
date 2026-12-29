@@ -109,8 +109,32 @@ main.post:lang(zh){font-family:Inter,"Helvetica Neue","PingFang SC","Hiragino Sa
 /* Titles break between phrases, not inside them: each run up to a punctuation mark is kept together when it fits.
    A title with a colon gets the part before it on its own line and the rest as a second, smaller one. */
 const phrases = t => t.split(/(?<=[：，。？！；][”’」』》）]*)(?![：，。？！；”’」』》）])/).filter(Boolean).map(p => `<span class="ph">${p}</span>`).join('');
-const zhTitle = t => { const m = /^(.+?：)(.+)$/.exec(t); return m ? `<span class="main">${m[1]}</span><span class="rest">${phrases(m[2])}</span>` : phrases(t); };
+const zhTitle = t => { const m = /^(.+?)：(.+)$/.exec(t); return m ? `<span class="main">${m[1]}<span class="vh">：</span></span><span class="rest">${phrases(m[2])}</span>` : phrases(t); };
 const enTitle = t => { const m = /^(.+?): (.+)$/.exec(t); return m ? `<span class="main">${m[1]}<span class="vh">:</span></span> <span class="rest">${m[2]}</span>` : t; };
+/* Straight quotes in English text are shown curly. Only what is displayed changes: the stored article, addresses and
+   other attributes, code and scripts stay as typed. */
+function curly(html) {
+  let before = ' ', verbatim = 0;
+  return html.split(/(<!--[\s\S]*?-->|<(?:script|style)\b[\s\S]*?<\/(?:script|style)>|<[^>]*>)/).map((part, i) => {
+    if (i % 2) {
+      const tag = /^<(\/?)([a-z0-9]+)/i.exec(part);
+      if (tag && /^(code|pre|kbd|samp|textarea)$/i.test(tag[2])) verbatim = Math.max(0, verbatim + (tag[1] ? -1 : 1));
+      if (tag && /^(p|h[1-6]|li|ul|ol|div|br|figure|figcaption|blockquote|header|section|td|th|tr)$/i.test(tag[2])) before = ' ';
+      return part;
+    }
+    if (verbatim) { before = part.slice(-1) || before; return part; }
+    return part.replace(/&(?:quot|#34|#x22);/g, '"').replace(/&(?:apos|#39|#x27);/g, "'").split(/(https?:\/\/\S+)/).map((text, j) => {
+      const out = j % 2 ? text : text.replace(/["']/g, (q, at) => {
+        const prev = at ? text[at - 1] : before, opens = /[\s([{\u2014\u2013\-\/\u201c\u2018"']/.test(prev);
+        if (q === '"') return opens ? '\u201c' : '\u201d';
+        /* '90s, 'til: an apostrophe although a space comes before it */
+        return opens && !/^(\d\d|(?:til|tis|twas|em|cause)\b)/i.test(text.slice(at + 1)) ? '\u2018' : '\u2019';
+      });
+      before = text.slice(-1) || before;
+      return out;
+    }).join('');
+  }).join('');
+}
 /* headings break by phrase, and a paragraph never ends on a line of one to three characters */
 const zhBody = html => html.replace(/<h([23])>([^<]*)<\/h\1>/g, (_, n, t) => `<h${n}>${phrases(t)}</h${n}>`)
   .replace(/(?:[\u4e00-\u9fff][，、：；]?){3}[\u4e00-\u9fff][。？！”]*(?=<\/p>)/g, '<span class="nw">$&</span>');
@@ -149,7 +173,7 @@ ${shareRow(url + asked, v.title, asked === 'zh')}`;
 <link rel="alternate" hreflang="zh-CN" href="${url}zh">
 <link rel="alternate" hreflang="x-default" href="${url}en">
 <style>${LANG_CSS}</style>`;
-  return res.send(page(v.title, asBook(body), 'post', false, { code: L.code, meta }));
+  return res.send(page(v.title, asBook(asked === 'en' ? curly(body) : body), 'post', false, { code: L.code, meta }));
 }
 
 /* Sharing: plain links to each platform's own share page (no scripts or trackers of theirs) and the link preview tags. */
@@ -303,7 +327,8 @@ async function blog(req, res) {
     const url = `${SITE}/blog/${e.id}`, zh = isZh(e);
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
     const o = opening(e, e.html, zh);
-    return res.send(page(e.title, asBook(`<p class="backtop" data-cut="${o.cut}"><a href="/blog">← Blog</a></p>${head}\n${o.html}\n${o.credit}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`), 'post', false, { code: zh ? 'zh-CN' : 'en', meta }));
+    const body = `<p class="backtop" data-cut="${o.cut}"><a href="/blog">← Blog</a></p>${head}\n${o.html}\n${o.credit}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`;
+    return res.send(page(e.title, asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';

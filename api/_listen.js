@@ -64,7 +64,7 @@ function waveform(p) {
 }
 const listenBlock = p => `<div class="bl-listen" data-listen><p class="bl-lh"><b>${TEXT[p.lang].listen}</b><button type="button" class="ln-speed" hidden>1×</button><span class="ln-time">${TEXT[p.lang].min(minutes(p.audio.duration))}</span></p>${waveform(p)}<p class="ln-said" role="status"></p></div>`;
 const titles = (p, tag) => `<p class="bl-date">${p.date}</p>
-<${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}${p.rest ? '<span class="vh">:</span>' : ''}</a></${tag}>
+<${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}</a></${tag}>
 ${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}`;
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 const feature = (p, box) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
