@@ -1,29 +1,36 @@
 /* Book view: a blog post read page by page. The article stays exactly as the server sends it; in the browser it is
    laid out in CSS columns the size of the window and turned by scrolling sideways, so nothing is copied or moved and
-   selection, links, find-in-page and screen readers keep working. Without JavaScript, or in print, it is the normal page. */
+   selection, links, find-in-page and screen readers keep working. Without JavaScript, in print, or for a search engine, it is the plain page; readers get no other view. */
 
 /* every "## " section gets an address: /blog/<id>?lang=en#s2 (the same numbers in both languages) */
 const sections = html => { let n = 0; return html.replace(/<h2>/g, () => `<h2 id="s${++n}">`); };
 
-/* hides the article until it is paginated (unless the reader chose to scroll); gives up after 5 s */
-const WAIT = `<script>(()=>{let m;try{m=localStorage.getItem('book:mode')}catch{}if(m==='scroll')return;const c=document.documentElement.classList;c.add('bk-wait');setTimeout(()=>c.remove('bk-wait'),5000)})()</script>`;
+/* hides the article until it is paginated; gives up after 5 s. (An earlier version let readers choose a scrolling
+   view and remembered it: that choice is thrown away.) */
+const WAIT = `<script>(()=>{try{localStorage.removeItem('book:mode')}catch{}const c=document.documentElement.classList;c.add('bk-wait');setTimeout(()=>c.remove('bk-wait'),5000)})()</script>`;
 
 const CSS = `
-.bkswitch{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff}
-.bkswitch button{min-width:44px;margin:0;padding:8px 14px;border:0;border-radius:999px;background:transparent;color:var(--berry);font:500 .8rem/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
-.bkswitch button[aria-pressed=true]{background:var(--berry);color:#fff}
-.bkswitch button:focus-visible,.bktop :focus-visible,.bkfoot :focus-visible,.bktoc :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
-.bktools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
-.bktools.alone{margin-bottom:8px}
-.bktop,.bkfoot,.bktoc,.bkedge,.bksaid,.bkart,.bkfloat{display:none}
+.bktop :focus-visible,.bkfoot :focus-visible,.bktoc :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.bktop,.bkfoot,.bktoc,.bkedge,.bksaid,.bkart{display:none}
+/* the end of a post: a hairline and one quiet row of share icons; the way back is at the top */
+.post>p.backtop{margin:0 0 18px;font:400 .9rem/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif}html.bk .post>p.backtop{display:none}
+.post>.share{--tap:40px;position:relative;margin:28px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}
+.post .share .cap{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.post .sharepanel .share .cap{position:static;width:auto;height:auto;clip-path:none}
+.post>.share .icons{display:flex;flex-wrap:nowrap;gap:0;margin:0 calc((18px - var(--tap)) / 2)}
+.post>.share .icons span{display:none}
+.post>.share .icons a,.post>.share .icons button{flex:0 1 var(--tap);min-width:0;width:var(--tap);height:var(--tap);border-radius:8px;box-shadow:none;background:transparent;color:var(--mute);transform:none}
+.post>.share .icons [hidden],.post .share .icons .bk-out{display:none}
+@media(hover:hover){.post>.share .icons a:hover,.post>.share .icons button:hover{background:transparent;color:var(--berry);transform:none}}
+.post>.share svg{width:18px;height:18px}
+.post>.share .said{position:absolute;right:0;bottom:100%;min-height:0;margin:0 0 3px}
+@media(pointer:coarse),(max-width:600px){.post>.share{--tap:44px}}
 @media screen{
-/* scroll view, once the head of the article is out of sight: the switch stays within reach */
-html:not(.bk) .bkfloat.on{display:block;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(var(--bk-dock,0px) + 12px + env(safe-area-inset-bottom));z-index:19}
-.bkfloat .bkswitch{box-shadow:0 6px 20px rgba(20,20,20,.16)}
 html.bk-wait main.post{opacity:0}
 html.bk{--bk-time:.45s}
 html.bk,html.bk body{overflow:hidden;overscroll-behavior:none;background:#f7f6f3}
-html.bk body{touch-action:pan-y pinch-zoom}
+/* no panning of any kind: nothing bounces, and sideways drags are ours to follow */
+html.bk body,html.bk main.post{touch-action:pinch-zoom}
 html.bk nav{display:none}
 html.bk main.post{position:fixed;z-index:1;left:0;top:0;width:100%;height:var(--bk-view);box-sizing:border-box;max-width:none;margin:0;padding:var(--bk-head) var(--bk-side) var(--bk-base);overflow:hidden;column-count:var(--bk-n);column-width:auto;column-gap:var(--bk-gap);column-fill:auto;scroll-behavior:auto;orphans:2;widows:2;background:#f7f6f3;overflow-wrap:break-word}
 /* the centre fold is only hinted */
@@ -53,7 +60,6 @@ html.bk.bk-two .post .bk-cover figcaption{top:auto;bottom:var(--bk-base);left:ca
 html.bk .post .arthead{margin:0;padding:0;break-inside:avoid}
 html.bk .post .arthead.bk-title{margin-top:var(--bk-mid)}
 html.bk .post .arttop{min-height:0}
-html.bk .post .arttop .bktools,html.bk .post>.bktools{display:none}
 html.bk .post .arthead h1{font-size:var(--bk-h1);margin-top:14px;break-after:avoid;hyphens:manual}
 html.bk .post .arthead h1 .rest{margin-top:.25em;font-size:.47em}
 html.bk .post:lang(zh) .arthead h1{font-size:var(--bk-h1)}
@@ -69,14 +75,10 @@ html.bk.bk-tight .post .arthead .actions{margin-top:8px}
 html.bk.bk-tight .post .arthead .play{width:48px;height:48px}
 html.bk.bk-tight .post .bk-cover figcaption{font-size:.66rem;line-height:1.35}
 html.bk .post .tags:empty{display:none}
-html.bk .post .bk-end{text-align:center}
-html.bk .post .share.bk-end{border:0;padding:0;margin-bottom:6px}
-html.bk .post .share.bk-end .icons{justify-content:center}
-html.bk .post .subscribe.bk-end div{justify-content:center;margin-left:auto;margin-right:auto}
-html.bk .post .share{margin:14px 0 8px;padding-top:14px;break-inside:avoid}
-html.bk .post .share .icons{gap:8px}
-html.bk .post .subscribe{margin-top:14px;padding-top:14px;break-inside:avoid;font-size:1rem;line-height:1.5}
-
+html.bk .post>.share{break-inside:avoid;break-before:avoid}
+html.bk .post figure.bk-last{margin-bottom:0}
+html.bk .post figure.bk-last img{margin-left:0;margin-right:0}
+/* when even a smaller picture leaves no room: two words, each opening its menu */
 html.bk .bksaid{display:block;position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 html.bk .bktop,html.bk .bkfoot{display:flex;position:fixed;z-index:19;left:var(--bk-from,0px);right:0;align-items:center;justify-content:space-between;gap:8px;font:400 .84rem/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute);padding:0 calc(var(--bk-side) - 12px)}
 html.bk .bktop{top:0;height:var(--bk-head);padding-top:env(safe-area-inset-top)}
@@ -84,10 +86,7 @@ html.bk .bkfoot{bottom:var(--bk-dock,0px);height:var(--bk-base)}
 html.bk.bk-art:not(.bk-two) .bktop{background:#f7f6f3}
 .bkback{display:inline-flex;align-items:center;height:44px;padding:0 12px;color:var(--berry);white-space:nowrap}
 .bkright{display:flex;align-items:center;gap:12px;margin-right:8px}
-.bktop .bkswitch{border:0;background:transparent}
 .bktop .sharepanel{z-index:30}
-.bktop .bkswitch button[aria-pressed=true]{background:#e9e6df;color:var(--berry)}
-.bktop .bkswitch button[aria-pressed=false]{color:var(--mute)}
 .bkbtn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;margin:0;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--mute);font:400 .84rem/1 Inter,"PingFang SC",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .bkbtn:hover:not(:disabled){background:#e9e6df;color:var(--berry)}.bkbtn:disabled{opacity:.25;cursor:default}
 .bkbtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -123,18 +122,16 @@ html.bk .bkfade{animation:bk-fade .2s ease-out}
 }
 @media screen and (max-width:600px){
 .bkright{gap:2px;margin-right:0}
-.bkswitch button{padding:8px 10px}
 html.bk .bktop,html.bk .bkfoot{padding:0 calc(var(--bk-side) - 12px);font-size:.8rem}
 html.bk .post:lang(en){font-size:1.13rem;line-height:1.55}
-.bktop .bkswitch button{padding:12px 9px}
 }
 @media screen and (prefers-reduced-motion:reduce){.bkprog i{transition:none}html.bk .bkfade{animation:none}}`;
 
 function book() {
   const root = document.documentElement, main = document.querySelector('main.post'), nav = document.querySelector('nav');
   const zh = root.lang.startsWith('zh');
-  const T = zh ? { book: '翻页', scroll: '滚动', mode: '阅读方式', prev: '上一页', next: '下一页', toc: '目录', top: '开头', page: (a, b) => `第 ${a} 页，共 ${b} 页` }
-    : { book: 'Book', scroll: 'Scroll', mode: 'Reading view', prev: 'Previous page', next: 'Next page', toc: 'Contents', top: 'Beginning', page: (a, b) => `Page ${a} of ${b}` };
+  const T = zh ? { prev: '上一页', next: '下一页', toc: '目录', top: '开头', page: (a, b) => `第 ${a} 页，共 ${b} 页` }
+    : { prev: 'Previous page', next: 'Next page', toc: 'Contents', top: 'Beginning', page: (a, b) => `Page ${a} of ${b}` };
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const KEY = 'book:at:' + location.pathname;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -147,41 +144,21 @@ function book() {
   /* everything the article is made of, in order; the same list in both languages */
   const blocks = [...main.children].filter(e => !/^(SCRIPT|STYLE)$/.test(e.tagName));
   const heads = blocks.filter(e => e.tagName === 'H2' && e.id);
-  const isHeader = e => e.matches('.arthead, .bktools, img.cover');
+  const isHeader = e => e.matches('.arthead, img.cover, .backtop');
 
   /* ---------- controls ---------- */
-  const switches = [];
-  function makeSwitch() {
-    const box = el('div', 'bkswitch', { role: 'group', 'aria-label': T.mode });
-    for (const m of ['book', 'scroll']) {
-      const b = el('button', '', { type: 'button', 'data-mode': m });
-      b.textContent = T[m];
-      b.addEventListener('click', e => setMode(m, false, !e.detail));
-      box.append(b);
-    }
-    switches.push(box);
-    return box;
-  }
-  /* scroll view: the switch sits in the article's head, beside the language button */
-  const arttop = main.querySelector('.arttop'), tools = el('div', 'bktools'), language = main.querySelector('.langmenu');
-  tools.append(makeSwitch());
-  if (arttop) arttop.append(tools); else { tools.classList.add('alone'); main.prepend(tools); }
-  if (language) tools.append(language);
+  const language = main.querySelector('.langmenu');
 
-  const float = el('div', 'bkfloat');
-  float.append(makeSwitch());
-  document.body.append(float);
-  new IntersectionObserver(([e]) => float.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 0)).observe(tools);
-
-  /* book view: one quiet line above the pages and one below */
+  /* one quiet line above the pages and one below: the way back and the language at the top */
   const edge = el('div', 'bkedge', { 'aria-hidden': 'true' });
   const spacer = el('div', '', { 'aria-hidden': 'true' });
   spacer.style.cssText = 'position:absolute;top:0;width:1px;height:1px;visibility:hidden';
   const said = el('div', 'bksaid', { role: 'status' });
   const toc = el('ul', 'bktoc', { id: 'bktoc', 'aria-label': T.toc }); toc.hidden = true;
   const top = el('div', 'bktop'), right = el('div', 'bkright'), back = el('a', 'bkback', { href: '/blog' });
-  back.textContent = main.querySelector(':scope > p:last-of-type a[href="/blog"]')?.textContent || '← Blog';
-  right.append(makeSwitch()); top.append(back, right);
+  back.textContent = main.querySelector(':scope > .backtop a')?.textContent || '← Blog';
+  if (language) right.append(language);
+  top.append(back, right);
   const bar = el('div', 'bkfoot');
   bar.innerHTML = `<button type="button" class="bkbtn bkcontents" aria-expanded="false" aria-controls="bktoc">${T.toc}</button><div class="bknav"><button type="button" class="bkbtn bkprev" aria-label="${T.prev}" title="${T.prev}">${icon('M19 12H5M11 6l-6 6 6 6')}</button><span class="bkcount" aria-hidden="true"></span><button type="button" class="bkbtn bknext" aria-label="${T.next}" title="${T.next}">${icon('M5 12h14M13 6l6 6-6 6')}</button></div><div class="bkprog" aria-hidden="true"><i></i></div>`;
   const $ = s => bar.querySelector(s);
@@ -263,34 +240,25 @@ function book() {
     }
     return { b: 0, f: 0 };
   }
-  const bottomOfNav = () => (nav && getComputedStyle(nav).position === 'sticky' ? nav.offsetHeight : 0);
-  function scrollAnchor() {
-    const line = bottomOfNav() + 8;
-    if (scrollY < 40) return { b: 0, f: 0 };
-    for (let b = 0; b < blocks.length; b++) {
-      const r = blocks[b].getBoundingClientRect();
-      if (r.height && r.bottom > line) return { b, f: Math.max(0, (line - r.top) / r.height) };
-    }
-    return at;
-  }
-  function scrollTo_({ b, f }) {
-    const r = blocks[Math.min(b, blocks.length - 1)].getBoundingClientRect();
-    scrollTo({ top: !b && !f ? 0 : Math.max(0, scrollY + r.top + f * r.height - bottomOfNav() - 8), behavior: 'instant' });
-  }
-
   /* ---------- layout ---------- */
   const set = (k, v) => root.style.setProperty(k, v);
+  /* the height with the phone's address bar showing: it does not change as the bar comes and goes */
+  const ruler = el('div', '', { 'aria-hidden': 'true' });
+  ruler.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100svh;visibility:hidden;pointer-events:none';
+  document.body.append(ruler);
+  const stable = () => ruler.offsetHeight || innerHeight;
   function dockHeight() { const p = document.getElementById('player'); return p && !p.hidden ? p.offsetHeight : 0; }
   /* undo what a layout put on the article itself */
   function reset() {
-    main.querySelectorAll('.bk-break,.bk-title,.bk-end').forEach(e => { e.classList.remove('bk-break', 'bk-title', 'bk-end'); e.style.marginTop = ''; });
+    main.querySelectorAll('.bk-break,.bk-title,.bk-last').forEach(e => e.classList.remove('bk-break', 'bk-title', 'bk-last'));
+    if (shareBox) shareBox.style.width = '';
     main.querySelectorAll('img').forEach(i => { i.style.maxHeight = ''; });
     main.querySelectorAll('figcaption').forEach(c => c.removeAttribute('style'));
   }
   function layout() {
     if (!on) return;
     scrollTo({ top: 0, behavior: 'instant' });
-    const vw = root.clientWidth, vh = innerHeight, small = vw < 600, dock = dockHeight(), view = vh - dock;
+    const vw = root.clientWidth, vh = stable(), small = vw < 600, dock = dockHeight(), view = vh - dock;
     per = vw >= 1100 && vw > vh ? 2 : 1;
     root.classList.toggle('bk-two', per === 2);
     root.classList.toggle('bk-art', !!art);
@@ -346,7 +314,7 @@ function book() {
       if (!/^H[23]$/.test(e.tagName) || blocks[i + 1] === art) continue;
       if (lastColumn(e) !== firstColumn(blocks[i + 1])) e.classList.add('bk-break');
     }
-    closing();
+    closing(h);
     pages = 1 + Math.max(0, ...blocks.map(e => lastColumn(e) ?? 0));
     spacer.style.left = spreads() * stride - 1 + 'px';
     main.append(spacer);
@@ -366,42 +334,62 @@ function book() {
       size();
     }
   }
-  /* The last page: tags, share, the way back and the subscribe box. Under the end of the text when there is room
-     (the last picture gives some up), on the facing page when that would otherwise be blank, and failing that a
-     composed page of its own: share on the left, the rest on the right. */
-  function closing() {
-    const share = blocks.findIndex(e => e.matches('.share'));
-    if (share < 1) return;
-    let from = share;
-    while (from > 0 && blocks[from - 1].matches('.tags')) from--;
-    const end = blocks.slice(from).filter(e => firstColumn(e) !== null), before = blocks[from - 1];
-    if (!end.length) return;
-    end.forEach(e => e.classList.add('bk-end'));
-    const h = parseFloat(root.style.getPropertyValue('--bk-h'));
-    const centre = list => {
-      const height = list.at(-1).getBoundingClientRect().bottom - list[0].getBoundingClientRect().top;
-      list[0].style.marginTop = Math.max(0, (h - height) / 2) + 'px';
-    };
-    const under = () => { const c = lastColumn(before); return firstColumn(end[0]) === c && lastColumn(end.at(-1)) === c; };
-    const facing = () => per === 2 && lastColumn(before) % 2 === 0;
-    if (!facing()) {
-      if (under()) return;
-      if (before.tagName === 'FIGURE' && before !== art) {
-        const full = before.getBoundingClientRect().height;
-        for (const part of [.62, .54, .46, .4]) {
-          fit(before, h * part);
-          if (under()) return;
-          if (facing()) break;
-        }
-        if (!facing()) fit(before, Math.max(full, h));
-      }
+  /* The block at the end: under the last picture (which gives up some height for it) or the last paragraph, never a
+     page of its own. */
+  const shareBox = main.querySelector(':scope > .share');
+  const tail = shareBox ? blocks.indexOf(shareBox) : -1;
+  /* the platforms the phone's own share sheet also offers make way when the row is too narrow */
+  function trim() {
+    if (!shareBox) return;
+    const icons = [...shareBox.querySelectorAll('.icons > *')];
+    icons.forEach(i => i.classList.remove('bk-out'));
+    const tap = parseFloat(getComputedStyle(shareBox).getPropertyValue('--tap')) || 40, width = shareBox.clientWidth;
+    const count = () => icons.filter(i => !i.hidden && !i.classList.contains('bk-out')).length;
+    if (!shareBox.querySelector('[data-do=more]:not([hidden])')) return;
+    for (const name of ['Bluesky', 'Threads', 'Reddit']) {
+      if (count() * tap - (tap - 18) <= width) return;
+      icons.find(i => i.getAttribute('aria-label')?.includes(name))?.classList.add('bk-out');
     }
-    end[0].classList.add('bk-break');
-    const rest = end.findIndex(e => e.matches('p:not(.tags)'));
-    if (per === 2 && !facing() && rest > 0) {
-      end[rest].classList.add('bk-break');
-      centre(end.slice(0, rest)); centre(end.slice(rest));
-    } else centre(end);
+  }
+  function closing(h) {
+    if (tail < 1) return;
+    let from = tail;
+    while (from > 0 && blocks[from - 1].matches('.tags')) from--;
+    let k = from - 1;
+    while (k > 0 && firstColumn(blocks[k]) === null) k--;
+    const last = blocks[k], picture = last.tagName === 'FIGURE' && last !== art ? last.querySelector('img') : null;
+    /* the narrowest the row can be: six icons */
+    const tap = () => parseFloat(shareBox && getComputedStyle(shareBox).getPropertyValue('--tap')) || 40, need = () => 6 * tap() - (tap() - 18);
+    const rest = () => blocks.slice(from).filter(e => e.getClientRects().length);
+    const under = () => { const c = lastColumn(last); return rest().every(e => [...e.getClientRects()].every(r => column(r) === c)); };
+    const align = () => {
+      const width = picture ? Math.max(need(), picture.getBoundingClientRect().width) + 'px' : '';
+      if (shareBox) shareBox.style.width = width;
+      const caption = last.querySelector?.('figcaption'); if (picture && caption) caption.style.marginLeft = caption.style.marginRight = '0';
+      trim();
+    };
+    /* try the picture at ever smaller heights, but not narrower than what has to fit beside it */
+    const shrink = narrowest => {
+      if (under()) return true;
+      if (!picture) return false;
+      const ratio = picture.naturalWidth / picture.naturalHeight || 1.6;
+      for (let height = picture.getBoundingClientRect().height - 16; height * ratio >= narrowest; height -= 16) {
+        picture.style.maxHeight = height + 'px';
+        const caption = last.querySelector('figcaption'); if (caption) caption.style.width = Math.min(last.clientWidth, Math.max(240, height * ratio)) + 'px';
+        align();
+        if (under()) return true;
+      }
+      return false;
+    };
+    if (picture) last.classList.add('bk-last');
+    align();
+    const full = picture?.style.maxHeight || '';
+    if (shrink(need())) return;
+    /* the page is full of text: the picture goes over with the row, so the row is never alone */
+    if (picture) picture.style.maxHeight = full;
+    last.classList.add('bk-break'); align();
+    if (shrink(need())) return;
+    if (picture) { const row = getComputedStyle(shareBox); picture.style.maxHeight = full; fit(last, h - shareBox.offsetHeight - parseFloat(row.marginTop) - parseFloat(row.marginBottom) - 16); align(); }
   }
 
   /* ---------- turning ---------- */
@@ -421,22 +409,24 @@ function book() {
     heads.forEach((h, i) => { if (pageOf(h) <= spread) current = i; });
     toc.querySelectorAll('button').forEach((b, i) => i - 1 === current ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
   }
-  let lastUsed = null, turning = null, aim = 0;
+  let lastUsed = null, turning = null, soft = null, aim = 0;
+  function settled(section) {
+    at = section ? { b: blocks.indexOf(section), f: 0 } : anchorOf(spread);
+    store.set(KEY, JSON.stringify(at));
+    history.replaceState(history.state, '', location.pathname + location.search + (section ? '#' + section.id : ''));
+    said.textContent = T.page(spread + 1, spreads());
+  }
   function go(s, section) {
     s = Math.max(0, Math.min(spreads() - 1, s));
     closeShare();
     if (s === aim) return;
     const forward = s > aim;
     aim = s;
-    const apply = () => {
-      show(aim);
-      at = section ? { b: blocks.indexOf(section), f: 0 } : anchorOf(spread);
-      store.set(KEY, JSON.stringify(at));
-      history.replaceState(history.state, '', location.pathname + location.search + (section ? '#' + section.id : ''));
-      said.textContent = T.page(spread + 1, spreads());
-    };
+    const apply = () => { show(aim); settled(section); };
+    cancelAnimationFrame(tween); tween = 0;
     turning?.skipTransition();
-    if (still.matches) return apply();
+    /* a reader who asks for less motion gets a short soft slide with a fade, not the turn */
+    if (still.matches) { apply(); soft?.cancel(); soft = main.animate([{ opacity: .25, transform: `translateX(${forward ? 28 : -28}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); return; }
     if (!document.startViewTransition) { apply(); main.classList.remove('bkfade'); void main.offsetWidth; main.classList.add('bkfade'); return; }
     root.classList.add('bk-turning'); root.classList.toggle('bk-backward', !forward);
     const t = turning = document.startViewTransition(() => {
@@ -465,7 +455,7 @@ function book() {
   }
   contents.addEventListener('click', () => openToc(toc.hidden));
   addEventListener('click', e => {
-    const b = e.detail && e.target instanceof Element && e.target.closest('.bktop button, .bknav button, .bkfloat button, .pop summary');
+    const b = e.detail && e.target instanceof Element && e.target.closest('.bknav button, .pop summary');
     if (b) b.blur();
   });
   prev.addEventListener('click', () => { lastUsed = prev; go(aim - 1); });
@@ -475,6 +465,8 @@ function book() {
   function closeShare() { document.querySelectorAll('.pop[open]').forEach(d => { d.open = false; }); }
 
   /* ---------- clicks, keys, swipes ---------- */
+  /* which touches are a page's: not on a control, not while text is selected or zoomed, and not at the very edge of
+     the screen, where the browser's own swipe goes back */
   const OWN = 'a,button,input,select,textarea,summary,label,form,details,iframe,audio,video,[role=button],.share,.listen,.player,.bktop,.bkfoot,.bktoc,nav';
   let down = null, swiped = 0;
   addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now(), busy: !!getSelection().toString() || !toc.hidden || !!shareOpen() }; }, true);
@@ -499,27 +491,60 @@ function book() {
     else if (!e.shiftKey && (e.key === 'Home' || e.key === 'End')) { e.preventDefault(); go(e.key === 'Home' ? 0 : spreads() - 1); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') e.preventDefault();
   });
-  let touch = null;
+  let touch = null, tween = 0;
+  const EDGE = 24;
+  function slide(to, done) {
+    cancelAnimationFrame(tween);
+    const from = main.scrollLeft, begun = performance.now(), time = still.matches ? 160 : 240;
+    const step = now => {
+      const p = time ? Math.min(1, Math.max(0, now - begun) / time) : 1;
+      main.scrollLeft = from + (to - from) * (1 - (1 - p) ** 3);
+      if (p < 1) tween = requestAnimationFrame(step); else { tween = 0; done(); }
+    };
+    step(begun);
+  }
   addEventListener('touchstart', e => {
-    touch = on && e.touches.length === 1 && e.target instanceof Element && !e.target.closest('input,textarea,select,.player,.bktoc,.bktop,.bkfoot,nav') && !getSelection().toString()
-      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+    if (touch?.drag) slide(spread * stride, () => {});
+    const x = e.touches[0].clientX;
+    touch = on && e.touches.length === 1 && e.target instanceof Element && !e.target.closest('input,textarea,select,.player,.bktoc,.bktop,.bkfoot,nav')
+      && !getSelection().toString() && toc.hidden && !shareOpen() && x > EDGE && x < root.clientWidth - EDGE && (window.visualViewport?.scale || 1) <= 1.05
+      ? { x, y: e.touches[0].clientY, seen: [[x, e.timeStamp]], drag: false } : null;
   }, { passive: true });
-  addEventListener('touchend', e => {
-    const s = touch; touch = null;
-    if (!s || e.touches.length || getSelection().toString() || (window.visualViewport?.scale || 1) > 1.05) return;
-    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.4 || Date.now() - s.t > 800) return;
+  /* the page follows the finger */
+  addEventListener('touchmove', e => {
+    if (!touch) return;
+    if (e.touches.length !== 1 || getSelection().toString()) { const was = touch.drag; touch = null; if (was) slide(spread * stride, () => {}); return; }
+    const x = e.touches[0].clientX, dx = x - touch.x, dy = e.touches[0].clientY - touch.y;
+    if (!touch.drag) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.2) { touch = null; return; }
+      touch.drag = true; turning?.skipTransition(); cancelAnimationFrame(tween); tween = 0; show(aim);
+    }
+    const end = !spread && dx > 0 || spread >= spreads() - 1 && dx < 0; /* nothing there: it gives only a little */
+    main.scrollLeft = spread * stride - (end ? dx * .25 : dx);
+    touch.seen.push([x, e.timeStamp]); if (touch.seen.length > 5) touch.seen.shift();
+  }, { passive: true });
+  function release(e, cancelled) {
+    const t = touch; touch = null;
+    if (!t?.drag) return;
     swiped = Date.now();
-    go(aim + (dx < 0 ? 1 : -1));
-  }, { passive: true });
+    const x = e.changedTouches[0].clientX, dx = x - t.x, [x0, t0] = t.seen[0], speed = (x - x0) / Math.max(1, e.timeStamp - t0);
+    const far = Math.abs(dx) > stride * .2 ? Math.sign(dx) : 0, flick = Math.abs(speed) > .35 && Math.abs(dx) > 24 ? Math.sign(speed) : 0;
+    const way = cancelled ? 0 : -(flick || far), to = Math.max(0, Math.min(spreads() - 1, spread + (way && way === -Math.sign(dx) ? way : 0)));
+    const turned = to !== spread;
+    aim = to;
+    slide(to * stride, () => { show(to); if (turned) settled(); });
+  }
+  addEventListener('touchend', e => release(e, false), { passive: true });
+  addEventListener('touchcancel', e => release(e, true), { passive: true });
 
   /* find-in-page, Tab and screen readers scroll the article themselves: settle on the page they went to */
   let settle;
   main.addEventListener('scroll', () => {
-    if (!on) return;
+    if (!on || touch?.drag || tween) return;
     clearTimeout(settle);
     settle = setTimeout(() => {
-      if (!on || Math.abs(main.scrollLeft - spread * stride) < 2 && !main.scrollTop) return;
+      if (!on || touch?.drag || tween || Math.abs(main.scrollLeft - spread * stride) < 2 && !main.scrollTop) return;
       const s = Math.floor((main.scrollLeft + stride / 2) / stride);
       show(s); at = anchorOf(spread); store.set(KEY, JSON.stringify(at));
     }, 60);
@@ -530,39 +555,15 @@ function book() {
     if (r) requestAnimationFrame(() => { const s = Math.floor(column(e.target.getClientRects()[0] || r) / per); if (s !== spread) { show(s); at = anchorOf(spread); } else main.scrollLeft = spread * stride; });
   });
 
-  /* ---------- switching ---------- */
-  const paint = mode => switches.forEach(box => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode))));
-  function setMode(mode, first, keyboard) {
-    const book = mode === 'book';
-    if (!first) { store.set('book:mode', mode); if (book === on) return; at = book ? scrollAnchor() : at; }
-    on = book; paint(mode);
-    root.classList.toggle('bk', book);
-    openToc(false); closeShare();
-    /* the one Language button moves to the top line of the book, and back */
-    if (language) (book ? right : tools).append(language);
-    if (book) layout();
-    else {
-      reset();
-      spacer.remove(); main.scrollLeft = 0;
-      scrollTo_(at);
-    }
-    if (!first) { store.set(KEY, JSON.stringify(at)); if (keyboard) switches.find(s => s.offsetParent)?.querySelector(`[data-mode=${mode}]`).focus({ preventScroll: true }); }
-  }
-  let saveTimer;
-  addEventListener('scroll', () => { if (on) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (!on) { at = scrollAnchor(); store.set(KEY, JSON.stringify(at)); } }, 200); }, { passive: true });
   /* the other language opens at the same place */
-  (language || main).querySelectorAll('.langmenu a, .lang a').forEach(a => a.addEventListener('click', () => {
-    if (!on) at = scrollAnchor();
-    store.set(KEY, JSON.stringify(at));
-    try { sessionStorage.setItem('book:lang', location.pathname); } catch {}
-  }));
+  (language || main).querySelectorAll('.langmenu a, .lang a').forEach(a => a.addEventListener('click', () => store.set(KEY, JSON.stringify(at))));
 
-  let again, lastW = root.clientWidth;
+  let again, lastW = root.clientWidth, lastH = stable();
   const relayout = () => { clearTimeout(again); again = setTimeout(layout, 120); };
+  /* the address bar coming or going changes neither of these, so the pages stay as they are */
   addEventListener('resize', () => {
-    /* a phone keyboard shrinks the window while typing in the subscribe box: leave the pages alone */
-    if (root.clientWidth === lastW && document.activeElement?.matches('input,textarea')) return;
-    lastW = root.clientWidth; relayout();
+    if (root.clientWidth === lastW && stable() === lastH) return;
+    lastW = root.clientWidth; lastH = stable(); relayout();
   });
   /* the reader's text size changed */
   const probe = el('div', '', { 'aria-hidden': 'true' });
@@ -574,7 +575,7 @@ function book() {
   const player = document.getElementById('player');
   if (player) {
     let h = dockHeight();
-    const watch = () => { const now = dockHeight(); if (now !== h) { h = now; if (on) layout(); else set('--bk-dock', now + 'px'); } };
+    const watch = () => { const now = dockHeight(); if (now !== h) { h = now; layout(); } };
     new ResizeObserver(watch).observe(player);
     new MutationObserver(watch).observe(player, { attributes: true, attributeFilter: ['hidden'] });
   }
@@ -582,10 +583,7 @@ function book() {
 
   /* ---------- start ---------- */
   async function start() {
-    const mode = store.get('book:mode') === 'scroll' ? 'scroll' : 'book';
     const linked = heads.find(x => '#' + x.id === location.hash);
-    let switched = false;
-    try { switched = sessionStorage.getItem('book:lang') === location.pathname; sessionStorage.removeItem('book:lang'); } catch {}
     try { const s = JSON.parse(store.get(KEY)); if (s && s.b >= 0 && s.f >= 0) at = s; } catch {}
     if (linked) at = { b: blocks.indexOf(linked), f: 0 };
     const images = [...main.querySelectorAll('img')];
@@ -594,21 +592,18 @@ function book() {
       Promise.all([document.fonts?.ready, ...images.map(i => i.complete ? null : new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }))]),
       new Promise(r => setTimeout(r, 3500)),
     ]);
-    if (mode === 'book') {
-      await ready();
-      findArt();
-      setMode(mode, true);
-      await ready(); /* laying out may have asked for more fonts */
-      layout();
-    } else {
-      paint(mode);
-      await ready(); findArt();
-      if (switched || linked) scrollTo_(at);
-    }
+    await ready();
+    findArt();
+    on = true;
+    root.classList.add('bk');
+    layout();
+    await ready(); /* laying out may have asked for more fonts */
+    layout();
     root.classList.remove('bk-wait');
     images.forEach(i => { if (!i.complete) i.addEventListener('load', relayout, { once: true }); });
-    document.fonts?.addEventListener('loadingdone', () => { if (on) relayout(); });
+    document.fonts?.addEventListener('loadingdone', relayout);
   }
+
   start().catch(e => { console.error(e); on = false; root.classList.remove('bk', 'bk-wait'); });
 }
 

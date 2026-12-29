@@ -83,7 +83,7 @@ const timeline = (all, withMilestones) => [
 ].sort((a, b) => b.pin - a.pin || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
 const postRow = e => `<li><span class="y">${when(e.date, { month: 'short', year: 'numeric' })}</span><span><a href="/blog/${e.id}"><b>${esc(e.title || 'Untitled')}</b></a></span></li>`;
 
-/* the subscribe box shown on the blog and under each article */
+/* the subscribe box shown on the blog */
 const SUBSCRIBE = String.raw`<!--subscribe--><form class="subscribe" novalidate><label for="sub-email">Subscribe for updates</label><div><input id="sub-email" name="email" type="email" maxlength="200" autocomplete="email" placeholder="Your email" required><input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button>Subscribe</button></div><span role="status"></span></form><script>
 document.currentScript.previousElementSibling.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,out=f.querySelector('[role=status]');
  if(!f.email.value||!f.email.checkValidity())return void(out.textContent='Please enter a valid email.');
@@ -126,17 +126,16 @@ async function bilingualPage(req, res, e) {
   const v = asked === 'en' ? e : e.zh, L = LANGS[asked], url = `https://chenjie.bio/blog/${id}?lang=`;
   const links = Object.entries(LANGS).filter(([k]) => k === 'en' || e[k]).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog/${id}?lang=${k}`, current: k === asked }));
   const head = await articleHead(e, v, asked, L.date(e.date), links);
-  const body = `${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
+  const body = `<p class="backtop"><a href="/blog">${L.back}</a></p>${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}
 ${asked === 'zh' ? zhBody(v.html) : v.html}
 <p class="tags">${tagLinks(e)}</p>
-${shareRow(url + asked, v.title, asked === 'zh')}
-<p><a href="/blog">${L.back}</a></p>`;
+${shareRow(url + asked, v.title, asked === 'zh')}`;
   const meta = `${await previewTags(e, v, url + asked, asked === 'zh')}
 <link rel="alternate" hreflang="en" href="${url}en">
 <link rel="alternate" hreflang="zh-CN" href="${url}zh">
 <link rel="alternate" hreflang="x-default" href="${url}en">
 <style>${LANG_CSS}</style>`;
-  return res.send(page(v.title, asBook(body), 'post', true, { code: L.code, meta }));
+  return res.send(page(v.title, asBook(body), 'post', false, { code: L.code, meta }));
 }
 
 /* Sharing: plain links to each platform's own share page (no scripts or trackers of theirs) and the link preview tags. */
@@ -254,7 +253,7 @@ const menuFor = p => shareBox(SITE + p.href, p.title, p.lang === 'zh', true);
 async function articleHead(e, v, lang, date, links) {
   const p = cardData(e, lang, await listen.audioIndex(file)), zh = lang === 'zh';
   return `<header class="arthead"><div class="arttop"><p class="cap">${date}</p>${links ? listen.langMenu(lang, links) : ''}</div>
-<h1>${zh ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>${v.sub ? `<p class="dek">${zh ? phrases(esc(v.sub)) : esc(v.sub)}</p>` : ''}
+<h1>${zh ? zhTitle(esc(v.title)) : enTitle(esc(v.title))}</h1>
 ${listen.actions(p, menuFor(p))}</header>${listen.cardAssets()}${p.audio ? listen.playerAssets() : ''}
 `;
 }
@@ -289,7 +288,7 @@ async function blog(req, res) {
     if (e.zh) return await bilingualPage(req, res, e);
     const url = `${SITE}/blog/${e.id}`, zh = isZh(e);
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
-    return res.send(page(e.title, asBook(`${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}\n<p><a href="/blog">← Blog</a></p>`), 'post', true, { code: zh ? 'zh-CN' : 'en', meta }));
+    return res.send(page(e.title, asBook(`<p class="backtop"><a href="/blog">← Blog</a></p>${head}${e.cover ? `<img class="cover" src="${esc(e.cover)}" alt="">` : ''}\n${e.html}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, e.title, zh)}`), 'post', false, { code: zh ? 'zh-CN' : 'en', meta }));
   }
   /* /blog holds the articles; /updates holds short notes, talks and honors; a #tag page shows both */
   const notes = req.query.view === 'updates';

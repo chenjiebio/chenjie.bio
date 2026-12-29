@@ -65,8 +65,7 @@ function waveform(p) {
 const listenBlock = p => `<div class="bl-listen" data-listen><p class="bl-lh"><b>${TEXT[p.lang].listen}</b><button type="button" class="ln-speed" hidden>1×</button><span class="ln-time">${TEXT[p.lang].min(minutes(p.audio.duration))}</span></p>${waveform(p)}<p class="ln-said" role="status"></p></div>`;
 const titles = (p, tag) => `<p class="bl-date">${p.date}</p>
 <${tag} class="bl-title"><a href="${p.href}">${esc(p.main)}${p.rest ? '<span class="vh">:</span>' : ''}</a></${tag}>
-${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}
-<p class="bl-x"><a href="${p.href}" tabindex="-1">${esc(p.excerpt)}</a></p>`;
+${p.rest ? `<p class="bl-sub">${esc(p.rest)}</p>` : ''}`;
 const attr = p => `lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}"`;
 const feature = (p, box, language) => `<article class="bl-feature${p.cover ? '' : ' nopic'}" ${attr(p)}>
 ${p.cover ? `<div class="bl-shot">${picture(p, '(max-width:960px) 100vw, max(62vw, calc(150vh - 190px))')}${playButton(p)}</div>` : ''}
@@ -83,11 +82,8 @@ export function blogList([first, ...rest], box, language) {
   return `<div class="bl">${feature(first, box(first), language)}${years.map(y => `<section class="bl-older"><p class="bl-year">${y}</p>${rest.filter(p => p.year === y).map(p => row(p, box(p))).join('')}</section>`).join('')}</div>`;
 }
 
-/* the one line of actions under an article's standfirst: play (only with audio) and share */
-export const actions = (p, box) => {
-  const T = TEXT[p.lang], length = p.audio && T.min(minutes(p.audio.duration));
-  return `<div class="actions">${p.audio ? `<div class="listenact">${playButton(p)}<span aria-hidden="true"><b>${T.listen}</b><span>${length}</span></span></div>` : ''}${shareMenu(p, box)}</div>`;
-};
+/* the line under an article's standfirst: share; with audio, also the small player (mini() puts it in its place) */
+export const actions = (p, box) => `<div class="actions">${shareMenu(p, box)}</div>${p.audio ? miniPlayer(p) : ''}`;
 
 const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:64px;margin:0;padding:0;border:0;border-radius:50%;background:var(--berry);color:#fff;cursor:pointer;transition:background .2s}
 .play svg{width:26px;height:26px;fill:currentColor}.play .i-pause,.play.on .i-play{display:none}.play.on .i-pause{display:block}
@@ -106,7 +102,7 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .sharepanel .share.menu .icons [hidden]{display:none}.sharepanel .share.menu svg{flex:none;width:17px;height:17px;color:var(--berry)}.sharepanel .share.menu svg.line{stroke-width:1.6}
 @media(hover:hover){.sharepanel .share.menu .icons a:hover,.sharepanel .share.menu .icons button:hover{background:#efede8;color:var(--ink)}}
 .sharepanel .share.menu .said{margin:0;min-height:0;overflow-wrap:anywhere}
-.actions{display:flex;align-items:center;gap:40px;margin-top:32px;min-height:44px}.listenact{display:flex;align-items:center;gap:18px;font:400 14px/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}.listenact b{display:block;font-weight:400}.listenact span span{display:block;color:var(--mute)}
+.actions{display:flex;align-items:center;gap:40px;margin-top:32px;min-height:44px}
 /* the head of an article */
 .post .arthead{margin:0 0 44px}.post .arttop{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.post .arttop .cap{margin:0;font-size:12px;letter-spacing:.14em}
 .post .arthead h1{margin:18px 0 0;font:300 clamp(2.5rem,1.3rem + 3.4vw,3.7rem)/1.06 Newsreader,Georgia,serif;letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
@@ -128,10 +124,10 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl-shot .play svg{width:52%;height:52%}.bl-shot .play .i-play{margin-left:7%}
 @media(hover:hover){.bl-shot .play:hover{background:#fff;transform:scale(1.05)}}
 .bl .bl-date{margin:0;font:400 12px/1 Inter,"PingFang SC",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--orange)}
-.bl .bl-title{margin:clamp(16px,min(1.5vw,2.6svh),30px) 0 0;font:300 clamp(34px,min(4.15vw,9.2svh),104px)/1.03 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.022em;color:var(--ink);text-wrap:balance}.bl .bl-title a{color:inherit;text-decoration:underline transparent 1px;text-underline-offset:.14em;transition:color .2s,text-decoration-color .2s}.bl .bl-title a:hover,.bl-words:has(.bl-x a:hover) .bl-title a,.bl-feature:has(.bl-pic:hover) .bl-title a{color:var(--berry);text-decoration-color:currentColor}.bl .bl-x a{color:inherit}
+.bl .bl-title{margin:clamp(16px,min(1.5vw,2.6svh),30px) 0 0;font:300 clamp(34px,min(4.15vw,9.2svh),104px)/1.03 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;letter-spacing:-.022em;color:var(--ink);text-wrap:balance}.bl .bl-title a{color:inherit;text-decoration:underline transparent 1px;text-underline-offset:.14em;transition:color .2s,text-decoration-color .2s}.bl .bl-title a:hover,.bl-feature:has(.bl-pic:hover) .bl-title a{color:var(--berry);text-decoration-color:currentColor}
 .bl .bl-sub{margin:clamp(10px,min(1vw,1.8svh),20px) 0 0;font:italic 300 clamp(20px,min(1.72vw,3.8svh),43px)/1.25 Newsreader,Georgia,serif;color:var(--ink);text-wrap:balance}
-.bl .bl-x{margin:clamp(14px,min(2vw,3.4svh),40px) 0 0;font:300 clamp(17px,min(1.2vw,2.6svh),30px)/1.55 Newsreader,Georgia,"Songti SC","Noto Serif CJK SC",serif;color:#5d5954;text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-weight:400;font-size:clamp(32px,min(3.6vw,8svh),90px);line-height:1.22;letter-spacing:0;line-break:strict}.bl [lang=zh-CN] .bl-sub{font-style:normal;font-weight:400;font-size:clamp(18px,min(1.5vw,3.3svh),36px);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}.bl [lang=zh-CN] .bl-x{font-weight:400;font-size:clamp(16px,min(1.1vw,2.3svh),27px);line-height:1.85}
+
+.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-weight:400;font-size:clamp(32px,min(3.6vw,8svh),90px);line-height:1.22;letter-spacing:0;line-break:strict}.bl [lang=zh-CN] .bl-sub{font-style:normal;font-weight:400;font-size:clamp(18px,min(1.5vw,3.3svh),36px);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 .bl-foot{margin-top:auto;padding-top:24px}
 .bl .bl-lh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0;font:400 13px/1.4 Inter,"PingFang SC",sans-serif;color:var(--mute)}.bl-lh b{margin-right:auto;font:400 clamp(21px,1.35vw,32px)/1.2 Newsreader,Georgia,"Songti SC",serif;color:var(--ink)}
 .bl-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding-top:4px;border-top:1px solid var(--line)}
@@ -141,16 +137,16 @@ const CSS = `.play{display:grid;place-items:center;flex:none;width:64px;height:6
 .bl .bl-older{margin:clamp(72px,8vw,120px) 0 0;padding:0;min-height:0;background:none;max-width:880px}.bl .bl-year{margin:0;padding-bottom:12px;border-bottom:1px solid var(--line);font:400 12px/1.4 Inter,sans-serif;letter-spacing:.14em;color:var(--orange)}
 .bl-row{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;border-bottom:1px solid var(--line)}.bl-row.nopic{grid-template-columns:minmax(0,1fr)}.bl .bl-row{padding:28px 0}
 .bl-row .bl-shot .play{left:8px;bottom:8px;width:44px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-.bl .bl-row .bl-title{margin-top:8px;font-size:1.6rem;line-height:1.2}.bl .bl-row .bl-sub{font-size:1.05rem;margin-top:4px}.bl .bl-row .bl-x{margin-top:8px;font-size:16px;-webkit-line-clamp:2}.bl-row .bl-line{margin-top:8px;padding-top:0;border:0}.bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}.bl-row .bl-tools{margin-left:0}.bl-row .bl-len+.bl-tools{margin-left:16px}
-/* no recording: the excerpt sits down by the actions, and the type is a little larger */
-@media(min-width:961px){.bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-x{margin-top:auto;padding-top:28px;font-size:clamp(18px,min(1.45vw,2.9svh),33px)}.bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-foot{margin-top:0}
-.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-title{font-size:clamp(36px,min(4.4vw,10svh),112px)}.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-sub{font-size:clamp(20px,min(1.75vw,3.8svh),42px)}.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-x{font-size:clamp(17px,min(1.3vw,2.6svh),31px);line-height:2}}
+.bl .bl-row .bl-title{margin-top:8px;font-size:1.6rem;line-height:1.2}.bl .bl-row .bl-sub{font-size:1.05rem;margin-top:4px}.bl-row .bl-line{margin-top:8px;padding-top:0;border:0}.bl-row .bl-line .play{width:44px;height:44px}.bl-row .bl-line .play svg{width:18px;height:18px}.bl-row .bl-tools{margin-left:0}.bl-row .bl-len+.bl-tools{margin-left:16px}
+/* no recording: the type is a little larger */
+@media(min-width:961px){
+.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-title{font-size:clamp(36px,min(4.4vw,10svh),112px)}.bl [lang=zh-CN].bl-feature:not(.nopic):not(:has(.bl-listen)) .bl-sub{font-size:clamp(20px,min(1.75vw,3.8svh),42px)}}
 /* phones and tablets: picture, then text, recording and actions */
 @media(max-width:960px),(orientation:portrait) and (max-width:1100px){.bl-feature{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;row-gap:28px}.bl-feature.nopic{max-width:640px}
 .bl-feature .bl-pic{position:static}.bl-feature .bl-pic img{height:auto;aspect-ratio:3/2}.bl-foot{margin-top:0;padding-top:28px}.bl-feature .bl-line{margin-bottom:0}.bl-feature .bl-line .sharepanel{top:calc(100% + 6px);bottom:auto}
-.bl .bl-title{font-size:clamp(34px,7vw,56px)}.bl .bl-sub{font-size:clamp(20px,3.4vw,28px)}.bl .bl-x{font-size:clamp(17px,2.4vw,21px)}
-.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-size:clamp(32px,7vw,52px)}.bl [lang=zh-CN] .bl-sub{font-size:clamp(18px,3vw,26px)}.bl [lang=zh-CN] .bl-x{font-size:clamp(16px,2.2vw,19px)}}
-@media(max-width:600px){.bl .bl-row{display:flow-root}.bl-row .bl-shot{float:left;width:112px;margin:4px 16px 8px 0}.bl-row .bl-line{clear:both;padding-top:6px}.bl .bl-row .bl-title{font-size:1.3rem}.bl .bl-row .bl-x{display:none}.bl .bl-row .bl-title,.bl .bl-row .bl-sub{text-wrap:wrap}.bl-shot .play{width:72px}}
+.bl .bl-title{font-size:clamp(34px,7vw,56px)}.bl .bl-sub{font-size:clamp(20px,3.4vw,28px)}
+.bl [lang=zh-CN] .bl-title,.bl [lang=zh-CN].bl-feature .bl-title{font-size:clamp(32px,7vw,52px)}.bl [lang=zh-CN] .bl-sub{font-size:clamp(18px,3vw,26px)}}
+@media(max-width:600px){.bl .bl-row{display:flow-root}.bl-row .bl-shot{float:left;width:112px;margin:4px 16px 8px 0}.bl-row .bl-line{clear:both;padding-top:6px}.bl .bl-row .bl-title{font-size:1.3rem}.bl .bl-row .bl-title,.bl .bl-row .bl-sub{text-wrap:wrap}.bl-shot .play{width:72px}}
 `;
 
 /* close an open share menu with Escape or a click elsewhere */
@@ -159,142 +155,6 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.quer
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.pop')||!d.open)return;const p=d.querySelector('.sharepanel'),w=document.documentElement.clientWidth,fits=d.getBoundingClientRect().left+p.offsetWidth<=w-12;p.style.transform='';p.style.left=fits?'0':'auto';p.style.right=fits?'auto':'0';const r=p.getBoundingClientRect(),x=Math.min(0,w-12-r.right)+Math.max(0,12-r.left);if(x)p.style.transform='translateX('+x+'px)'},true);`;
 
 export const cardAssets = () => `<style>${CSS}</style><script>${MENU_JS}</script>`;
-
-/* ---------- the player, only sent to pages that have something to play ---------- */
-const PLAYER_CSS = `.player{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--cream);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(20,20,20,.12);font:400 .82rem/1.3 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);padding:10px clamp(12px,3vw,32px) calc(10px + env(safe-area-inset-bottom))}
-.player[hidden],.player [hidden]{display:none}
-.pl-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.6fr) auto;grid-template-areas:"what ctl seek more";align-items:center;gap:8px 22px;max-width:1280px;margin:0 auto}
-.pl-what{grid-area:what;display:flex;align-items:center;gap:12px;min-width:0}.pl-what img{flex:none;width:52px;height:52px;border-radius:4px}.pl-what img[src=""]{display:none}.pl-what>span{min-width:0}.pl-what small{display:block;margin-top:2px;font-size:.74rem;color:var(--mute)}.pl-what small:empty{display:none}.pl-what a{font:400 1rem/1.25 Newsreader,Georgia,"Songti SC",serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink)}
-.pl-ctl{grid-area:ctl;display:flex;align-items:center;gap:4px}.pl-seek{grid-area:seek;display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;color:var(--mute);min-width:0}.pl-more{grid-area:more;display:flex;align-items:center;gap:4px}
-.player button,.player select{display:grid;place-items:center;min-width:44px;height:44px;margin:0;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--berry);font:400 14px/1 Inter,"PingFang SC",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
-.player select,.player .pl-chapters{color:var(--mute)}.player select{display:block;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center}
-.player button:hover,.player select:hover{background:#efede8}.player :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
-.player svg{width:22px;height:22px;fill:currentColor}.player svg.line{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.player svg text{fill:currentColor;stroke:none;font:600 7.5px Inter,sans-serif}
-.player .pl-play{width:48px;height:48px;background:var(--berry);color:#fff}.player .pl-play:hover{background:#930047}.pl-play .i-pause,.pl-play.on .i-play{display:none}.pl-play.on .i-pause{display:block}
-.pl-seek input{flex:1;min-width:0;height:44px;margin:0;padding:0;accent-color:var(--berry);background:transparent;border:0;cursor:pointer}
-.pl-list{max-width:1280px;max-height:min(46vh,380px);overflow:auto;margin:0 auto 8px;padding:0 0 6px;list-style:none;border-bottom:1px solid var(--line)}
-.pl-list button{display:flex;justify-content:space-between;gap:16px;width:100%;height:auto;min-height:44px;padding:8px 12px;border-radius:8px;text-align:left;font-weight:400;font-size:.88rem;color:var(--ink)}.pl-list button span+span{color:var(--mute);font-variant-numeric:tabular-nums}.pl-list button[aria-current]{background:#efede8;color:var(--berry);font-weight:500}
-.player .pl-resume:not([hidden]){display:flex;gap:8px;width:max-content;max-width:100%;height:48px;margin:0 auto 8px;padding:0 24px;background:var(--berry);color:#fff;font-size:.95rem}.player .pl-resume:not([hidden]):hover{background:#930047}.pl-resume svg{width:18px;height:18px}
-.pl-said{display:block;max-width:1280px;margin:0 auto;color:var(--berry)}.pl-said:empty{display:none}
-@media(max-width:860px){.pl-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"what close" "seek seek" "ctl more";gap:2px 8px}.pl-more{display:contents}.pl-more .pl-close{grid-area:close;justify-self:end}.pl-extra{grid-area:more;display:flex;justify-content:flex-end}.pl-what img{width:44px;height:44px}.pl-ctl{justify-content:flex-start}}
-.pl-extra{display:flex;align-items:center;gap:4px}`;
-
-const SKIP = (path, n) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="line"><path d="${path}"/><text x="12" y="15.500" text-anchor="middle">${n}</text></svg>`;
-const PLAYER = `<section class="player" id="player" aria-label="Audio player" hidden>
-<ol class="pl-list" id="pl-list" hidden></ol>
-<button type="button" class="pl-resume" hidden>${PLAY}<span></span></button>
-<div class="pl-row">
-<div class="pl-what"><img src="" alt=""><span><a href="/blog"></a><small></small></span></div>
-<div class="pl-ctl"><button type="button" class="pl-back">${SKIP('M4.500 9a8.500 8.500 0 1 1-.9 5M4.500 4v5h5', 15)}</button><button type="button" class="pl-play">${PLAY}${PAUSE}</button><button type="button" class="pl-fwd">${SKIP('M19.500 9a8.500 8.500 0 1 0 .9 5M19.500 4v5h-5', 30)}</button></div>
-<div class="pl-seek"><span class="pl-now">0:00</span><input type="range" class="pl-range" min="0" max="1" step="1" value="0"><span class="pl-all">0:00</span></div>
-<div class="pl-more"><span class="pl-extra"><select class="pl-speed">${[1, 1.25, 1.5, 1.75, 2].map(s => `<option value="${s}">${s}×</option>`).join('')}</select><button type="button" class="pl-chapters" aria-expanded="false" aria-controls="pl-list"></button></span><button type="button" class="pl-close">${svg('M6 6l12 12M18 6 6 18', ' class="line"')}</button></div>
-</div><span class="pl-said" role="status"></span></section>
-<audio id="pl-audio" preload="none"></audio>`;
-
-function player() {
-  const box = document.getElementById('player'), audio = document.getElementById('pl-audio'), $ = s => box.querySelector(s);
-  const list = $('.pl-list'), range = $('.pl-range'), speed = $('.pl-speed'), main = $('.pl-play'), chapters = $('.pl-chapters'), said = $('.pl-said'), again = $('.pl-resume');
-  const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
-  const EN = { player: 'Audio player', play: 'Play', pause: 'Pause', back: 'Back 15 seconds', fwd: 'Forward 30 seconds', seek: 'Position', speed: 'Playback speed', chapters: 'Chapters', close: 'Close player', fail: 'The audio could not be played. Please try again.', again: t => `Continue from ${t}` };
-  const ZH = { player: '音频播放器', play: '播放', pause: '暂停', back: '后退 15 秒', fwd: '前进 30 秒', seek: '播放进度', speed: '播放速度', chapters: '章节', close: '关闭播放器', fail: '无法播放音频，请重试。', again: t => `从 ${t} 继续播放` };
-  let now = null, L = EN, resume = 0, saved = 0, dragging = false;
-  const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
-  const length = () => Number.isFinite(audio.duration) && audio.duration ? audio.duration : now.duration;
-  const at = () => resume || audio.currentTime || 0;
-  const label = (el, text) => { el.setAttribute('aria-label', text); el.title = text; };
-  function paint() {
-    const t = dragging ? Number(range.value) : at(), all = length();
-    range.max = Math.floor(all); if (!dragging) range.value = Math.floor(t);
-    range.setAttribute('aria-valuetext', `${clock(t)} / ${clock(all)}`);
-    $('.pl-now').textContent = clock(t); $('.pl-all').textContent = clock(all);
-    const i = now.chapters.findLastIndex(c => c.start <= t + .5);
-    list.querySelectorAll('button').forEach((b, n) => n === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
-  }
-  function state() {
-    const playing = !audio.paused && !audio.ended;
-    main.classList.toggle('on', playing); label(main, playing ? L.pause : L.play);
-    document.querySelectorAll('.play[data-track]').forEach(b => {
-      const t = JSON.parse(b.dataset.track), on = playing && now && t.key === now.key;
-      b.classList.toggle('on', on); b.setAttribute('aria-label', on ? `${t.zh ? '暂停' : 'Pause'}: ${t.title}` : b.dataset.name);
-    });
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
-  }
-  const save = () => { if (now && at() > 0) store.set('audio:' + now.key, audio.ended || at() > length() - 5 ? null : String(Math.floor(at()))); };
-  /* what was in the player, so that another page of this post can offer to carry on */
-  const remember = () => { if (now && !box.hidden) store.set('audio:last', JSON.stringify({ key: now.key, when: Date.now() })); };
-  const dock = () => { document.body.style.paddingBottom = box.hidden ? '' : box.offsetHeight + 'px'; };
-  function seek(t) {
-    if (!now) return;
-    t = Math.min(Math.max(0, t), Math.max(0, length() - 1));
-    if (audio.readyState) audio.currentTime = t; else resume = t;
-    paint(); save();
-  }
-  const start = () => audio.play().catch(e => { if (e.name !== 'AbortError') said.textContent = L.fail; });
-  const toggle = () => audio.paused ? start() : audio.pause();
-  const jump = step => { const t = at(), starts = now.chapters.map(c => c.start); const to = step > 0 ? starts.find(s => s > t + 1) : starts.findLast(s => s < t - 3); seek(to ?? (step > 0 ? t + 30 : 0)); };
-
-  function load(t) {
-    save(); now = t; L = t.zh ? ZH : EN; said.textContent = ''; saved = 0;
-    resume = Math.max(0, Math.min(Number(store.get('audio:' + t.key)) || 0, t.duration - 5)); again.hidden = true;
-    audio.src = t.src; audio.load(); audio.defaultPlaybackRate = audio.playbackRate = Number(speed.value);
-    box.lang = t.zh ? 'zh-CN' : 'en'; label(box, L.player); label($('.pl-back'), L.back); label($('.pl-fwd'), L.fwd);
-    label(range, L.seek); label(speed, L.speed); label($('.pl-close'), L.close);
-    chapters.textContent = L.chapters; chapters.hidden = !t.chapters.length; list.hidden = true; chapters.setAttribute('aria-expanded', 'false');
-    list.replaceChildren(...t.chapters.map(c => {
-      const li = document.createElement('li'), b = document.createElement('button'), a = document.createElement('span'), z = document.createElement('span');
-      b.type = 'button'; a.textContent = c.title; z.textContent = clock(c.start); b.append(a, z); li.append(b);
-      b.addEventListener('click', () => { seek(c.start); start(); });
-      return li;
-    }));
-    $('.pl-what img').src = t.cover ? t.cover.small : ''; const link = $('.pl-what a'); link.textContent = t.title; link.href = t.page; $('.pl-what small').textContent = t.ai || '';
-    box.hidden = false; paint(); dock();
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: 'Chenjie Shen', album: 'chenjie.bio',
-        artwork: t.cover ? [['small', 240], ['mid', 600], ['big', 1600]].map(([k, n]) => ({ src: new URL(t.cover[k], location.href).href, sizes: n + 'x' + n, type: 'image/jpeg' })) : [] });
-      const on = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch {} };
-      on('play', start); on('pause', () => audio.pause());
-      on('seekbackward', d => seek(at() - (d.seekOffset || 15))); on('seekforward', d => seek(at() + (d.seekOffset || 30)));
-      on('seekto', d => seek(d.seekTime));
-      on('previoustrack', t.chapters.length ? () => jump(-1) : null); on('nexttrack', t.chapters.length ? () => jump(1) : null);
-    }
-  }
-  document.querySelectorAll('.play[data-track]').forEach(b => b.addEventListener('click', () => {
-    const t = JSON.parse(b.dataset.track);
-    if (now && now.key === t.key && !box.hidden) return toggle();
-    load(t); start();
-  }));
-  const rate = store.get('audio:speed');
-  if (rate && [...speed.options].some(o => o.value === rate)) speed.value = rate;
-  speed.addEventListener('change', () => { audio.defaultPlaybackRate = audio.playbackRate = Number(speed.value); store.set('audio:speed', speed.value); });
-  main.addEventListener('click', toggle);
-  $('.pl-back').addEventListener('click', () => seek(at() - 15));
-  $('.pl-fwd').addEventListener('click', () => seek(at() + 30));
-  range.addEventListener('input', () => { dragging = true; paint(); });
-  range.addEventListener('change', () => { dragging = false; seek(Number(range.value)); });
-  const showList = open => { list.hidden = !open; chapters.setAttribute('aria-expanded', String(open)); };
-  chapters.addEventListener('click', () => { showList(list.hidden); dock(); });
-  box.addEventListener('keydown', e => { if (e.key === 'Escape' && !list.hidden) { showList(false); dock(); chapters.focus(); } });
-  $('.pl-close').addEventListener('click', () => { save(); audio.pause(); box.hidden = true; store.set('audio:last', null); dock(); });
-  again.addEventListener('click', () => { again.hidden = true; main.focus(); dock(); start(); });
-  audio.addEventListener('loadedmetadata', () => { if (resume) { audio.currentTime = resume; resume = 0; } paint(); });
-  audio.addEventListener('timeupdate', () => { if (!now) return; paint(); if (Math.abs(at() - saved) >= 5) { saved = at(); save(); } });
-  audio.addEventListener('play', () => { said.textContent = ''; again.hidden = true; remember(); state(); dock(); });
-  audio.addEventListener('pause', () => { save(); state(); });
-  audio.addEventListener('ended', () => { store.set('audio:' + now.key, null); store.set('audio:last', null); state(); });
-  audio.addEventListener('error', () => { said.textContent = L.fail; state(); dock(); });
-  addEventListener('pagehide', () => { save(); remember(); });
-  addEventListener('resize', dock);
-
-  /* Browsers do not let a new page start sound by itself, so dock the player and offer one tap (for an hour). */
-  let last = null;
-  try { last = JSON.parse(store.get('audio:last')); } catch {}
-  const here = last && Date.now() - last.when < 36e5 && [...document.querySelectorAll('.play[data-track]')].map(b => JSON.parse(b.dataset.track)).find(t => t.key === last.key);
-  if (here && Number(store.get('audio:' + here.key)) > 0) {
-    load(here); state();
-    again.querySelector('span').textContent = L.again(clock(resume)); again.hidden = false; dock();
-  }
-}
-export const playerAssets = () => `<style>${PLAYER_CSS}</style>\n${PLAYER}\n<script>(${player})();</script>`;
 
 /* ---------- listening: one hidden <audio>; the waveform is the player, and every play button keeps step with it ---------- */
 const WAVE_CSS = `.wave-box{position:relative;margin:8px 0}
@@ -358,7 +218,6 @@ function listener() {
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing() ? 'playing' : 'paused';
   }
   const save = () => { if (now && at() > 0) store.set('audio:' + now.key, audio.ended || at() > length() - 5 ? null : String(Math.floor(at()))); };
-  const remember = () => { if (now && started) store.set('audio:last', JSON.stringify({ key: now.key, when: Date.now() })); };
   const position = () => { try { navigator.mediaSession.setPositionState({ duration: length(), playbackRate: audio.playbackRate || 1, position: Math.min(at(), length()) }); } catch {} };
   const say = text => waves().forEach(w => { const el = w.closest('[data-listen]')?.querySelector('.ln-said'); if (el && (!text || mine(data(w)))) el.textContent = text; });
 
@@ -386,18 +245,21 @@ function listener() {
   }
   const start = () => audio.play().catch(e => { if (e.name !== 'AbortError') say(SAY[now.zh ? 'zh' : 'en'].fail); });
   const toggle = tr => { load(tr); audio.paused ? start() : audio.pause(); };
-  window.listen = { toggle, track: () => now };
+  window.listen = {
+    toggle, rate: () => rate, playing: tr => playing() && mine(tr), at: tr => mine(tr) ? at() : stored(tr), length: tr => mine(tr) ? length() : tr.duration,
+    to: (tr, t) => { load(tr); seek(t); },
+  };
 
   /* While it plays the whole row breathes with the voice, most around the position: a loudness track (20 values a
      second, made by audio.mjs) read at the audio's own clock. Each bar answers a little differently, as speech does. */
   let raf = 0, stamp = 0, clockNow = 0, alive = 0;
   const fetchLoud = tr => {
-    if (!tr.loud || loud[tr.key] !== undefined) return;
+    if (!tr.loud || loud[tr.key] !== undefined || !waves().length) return;
     loud[tr.key] = null;
     fetch(tr.loud).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => { loud[tr.key] = new Uint8Array(b); wake(); }).catch(() => { delete loud[tr.key]; });
   };
   const sample = (track, t) => { const x = Math.min(Math.max(0, t * 20), track.length - 1), i = Math.floor(x), a = track[i], b = track[Math.min(i + 1, track.length - 1)]; return (a + (b - a) * (x - i)) / 255; };
-  const wake = () => { if (!raf && now) { stamp = performance.now(); clockNow = at(); raf = requestAnimationFrame(frame); } };
+  const wake = () => { if (!raf && now && waves().length) { stamp = performance.now(); clockNow = at(); raf = requestAnimationFrame(frame); } };
   function frame(ts) {
     const dt = Math.min(.1, Math.max(0, (ts - stamp) / 1000)); stamp = ts;
     const running = playing() && !audio.seeking && audio.readyState > 2, heard = at();
@@ -482,7 +344,7 @@ function listener() {
     if (e.pointerType === 'mouse') tip(w, e.clientX, ICON[audio.paused ? 'play' : 'pause'], false);
   });
   document.addEventListener('click', e => {
-    const s = e.target.closest?.('.ln-speed'); if (!s) return;
+    const s = e.target.closest?.('.ln-speed,[data-speed]'); if (!s) return;
     rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; store.set('audio:speed', String(rate));
     audio.defaultPlaybackRate = audio.playbackRate = rate; paint(); position();
   });
@@ -496,18 +358,105 @@ function listener() {
 
   audio.addEventListener('loadedmetadata', () => { if (resume) { audio.currentTime = resume; resume = 0; } paint(); position(); });
   audio.addEventListener('timeupdate', () => { if (!now) return; paint(); if (Math.abs(at() - saved) >= 5) { saved = at(); save(); } });
-  audio.addEventListener('play', () => { started = true; say(''); remember(); fetchLoud(now); state(); paint(); wake(); });
+  audio.addEventListener('play', () => { started = true; say(''); fetchLoud(now); state(); paint(); wake(); });
   audio.addEventListener('playing', () => { position(); wake(); });
   audio.addEventListener('pause', () => { save(); state(); paint(); wake(); });
   audio.addEventListener('seeked', () => { paint(); position(); });
-  audio.addEventListener('ended', () => { store.set('audio:' + now.key, null); store.set('audio:last', null); started = false; audio.currentTime = 0; state(); paint(); wake(); });
+  audio.addEventListener('ended', () => { store.set('audio:' + now.key, null); started = false; audio.currentTime = 0; state(); paint(); wake(); });
   audio.addEventListener('error', () => { say(SAY[now.zh ? 'zh' : 'en'].fail); state(); });
-  addEventListener('pagehide', () => { save(); remember(); });
+  addEventListener('pagehide', save);
   /* coming back to the page: another page of this post may have moved on */
   addEventListener('pageshow', e => { if (!e.persisted) return; if (now && audio.paused) { const t = stored(now); if (audio.readyState) audio.currentTime = t; else resume = t; } paint(); });
   paint();
 }
 export const listenAssets = () => `<style>${WAVE_CSS}</style>\n<script>(${listener})();</script>`;
+
+/* ---------- articles: a small strip in the page's bottom line, which opens into a card ---------- */
+const MINI_CSS = `.ln-mini,.ln-card{font:400 13px/1.2 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none}
+.ln-mini{display:flex;align-items:center;flex:none;height:34px;margin-left:auto;border:1px solid var(--line);border-radius:8px;background:var(--cream);color:var(--mute)}
+.ln-mini[hidden],.ln-card[hidden]{display:none}
+.ln-mini button,.ln-card button{display:grid;place-items:center;margin:0;padding:0;border:0;border-radius:999px;background:none;color:var(--berry);font:inherit;letter-spacing:0;text-transform:none;cursor:pointer}
+.ln-mini button{width:40px;height:44px}.ln-mini span{min-width:40px;text-align:center;white-space:nowrap}.ln-mini .ln-more{color:var(--mute)}
+.ln-mini svg,.ln-card svg{width:16px;height:16px;fill:currentColor}.ln-mini svg.line,.ln-card svg.line{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ln-mini button:focus-visible,.ln-card :focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.ln-go .i-pause,.ln-go.on .i-play{display:none}.ln-go.on .i-pause{display:block}
+/* without the page-by-page view there is no bottom line to sit in */
+.ln-mini.loose{position:fixed;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:20}
+html.bk .bkfoot .ln-mini{margin-right:8px}
+.ln-card{position:fixed;z-index:30;box-sizing:border-box;width:min(360px,calc(100vw - 24px));padding:14px 16px 10px;background:var(--cream);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(20,20,20,.08)}
+.ln-head{display:flex;align-items:center;gap:12px}.ln-head img{flex:none;width:48px;height:48px;border-radius:4px}.ln-head img[src=""]{display:none}
+.ln-head b{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:400 16px/1.25 Newsreader,Georgia,"Songti SC",serif}
+.ln-card .ln-less{flex:none;align-self:flex-start;width:32px;height:32px;margin:-6px -8px 0 0;color:var(--mute)}
+.ln-card input{display:block;width:100%;height:32px;margin:6px 0 0;padding:0;accent-color:var(--berry);background:transparent;border:0;cursor:pointer}
+.ln-times{display:flex;justify-content:space-between;color:var(--mute);font-size:12px}
+.ln-ctl{display:grid;grid-template-columns:1fr auto auto auto 1fr;align-items:center;gap:8px;margin-top:2px}
+.ln-ctl button{width:44px;height:44px}.ln-ctl .ln-go{background:var(--berry);color:#fff}.ln-ctl [data-speed]{justify-self:start;color:var(--mute);font-size:12px}
+.ln-ctl svg{width:22px;height:22px}.ln-ctl text{fill:currentColor;stroke:none;font:600 7.5px Inter,sans-serif}`;
+const SKIP = (path, n) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="line"><path d="${path}"/><text x="12" y="15.5" text-anchor="middle">${n}</text></svg>`;
+const WORDS = {
+  en: { player: 'Audio player', back: 'Back 15 seconds', fwd: 'Forward 15 seconds', seek: 'Position', speed: 'Playback speed', more: 'Open player', less: 'Minimize player' },
+  zh: { player: '音频播放器', back: '后退 15 秒', fwd: '前进 15 秒', seek: '播放进度', speed: '播放速度', more: '展开播放器', less: '收起播放器' },
+};
+function miniPlayer(p) {
+  const T = WORDS[p.lang], t = TEXT[p.lang], go = `<button type="button" class="ln-go" aria-label="${t.play}">${PLAY}${PAUSE}</button>`;
+  return `<div class="ln-mini" lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}" data-track="${esc(JSON.stringify(track(p)))}" data-length="${t.min(minutes(p.audio.duration))}">${go}<span>${t.min(minutes(p.audio.duration))}</span><button type="button" class="ln-more" aria-expanded="false" aria-label="${T.more}" title="${T.more}">${svg('M6 15l6-6 6 6', ' class="line"')}</button></div>
+<section class="ln-card player" lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}" aria-label="${T.player}" hidden>
+<div class="ln-head"><img src="${p.cover ? p.cover.small : ''}" alt=""><b>${esc(p.main)}</b><button type="button" class="ln-less" aria-label="${T.less}" title="${T.less}">${svg('M6 12h12', ' class="line"')}</button></div>
+<input type="range" min="0" max="${p.audio.duration}" step="1" value="0" aria-label="${T.seek}">
+<div class="ln-times"><span></span><span></span></div>
+<div class="ln-ctl"><button type="button" data-speed aria-label="${T.speed}">1×</button><button type="button" class="ln-back" aria-label="${T.back}">${SKIP('M4.5 9a8.5 8.5 0 1 1-.9 5M4.5 4v5h5', 15)}</button>${go}<button type="button" class="ln-fwd" aria-label="${T.fwd}">${SKIP('M19.5 9a8.5 8.5 0 1 0 .9 5M19.5 4v5h-5', 15)}</button><span></span></div></section>`;
+}
+function mini() {
+  const strip = document.querySelector('.ln-mini'), card = document.querySelector('.ln-card'), listen = window.listen;
+  if (!strip || !card || !listen) return;
+  const tr = JSON.parse(strip.dataset.track), $ = s => card.querySelector(s), range = $('input'), [now, all] = card.querySelectorAll('.ln-times span'), more = strip.querySelector('.ln-more');
+  const zh = tr.zh, clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+  let dragging = false;
+  document.body.append(strip, card);
+  function paint() {
+    const t = dragging ? Number(range.value) : listen.at(tr), length = listen.length(tr), on = listen.playing(tr);
+    const short = t > 0 || on ? clock(t) : strip.dataset.length, out = strip.querySelector('span');
+    if (out.textContent !== short) out.textContent = short;
+    range.max = Math.floor(length); if (!dragging) range.value = Math.floor(t);
+    range.setAttribute('aria-valuetext', `${clock(t)} / ${clock(length - .5)}`);
+    now.textContent = clock(t); all.textContent = clock(length - .5); $('[data-speed]').textContent = listen.rate() + '×';
+    [strip, card].forEach(box => { const b = box.querySelector('.ln-go'); b.classList.toggle('on', on); b.setAttribute('aria-label', on ? (zh ? '暂停' : 'Pause') : (zh ? '播放' : 'Play')); });
+  }
+  /* the strip takes its own place in the page's bottom line, before the arrows */
+  function place() {
+    const foot = document.documentElement.classList.contains('bk') && document.querySelector('.bkfoot');
+    strip.classList.toggle('loose', !foot);
+    if (foot) { if (strip.parentNode !== foot) foot.insertBefore(strip, foot.querySelector('.bknav')); }
+    else if (strip.parentNode !== document.body) document.body.append(strip);
+  }
+  const open = yes => {
+    card.hidden = !yes; more.setAttribute('aria-expanded', String(yes));
+    if (!yes) return;
+    const r = strip.getBoundingClientRect(), w = document.documentElement.clientWidth;
+    card.style.right = Math.max(12, Math.min(w - card.offsetWidth - 12, w - r.right)) + 'px';
+    card.style.bottom = Math.max(12, innerHeight - r.top + 8) + 'px';
+  };
+  const close = (back = false) => { if (card.hidden) return; const inside = card.contains(document.activeElement); open(false); if (back || inside) more.focus({ preventScroll: true }); };
+  more.addEventListener('click', () => { open(card.hidden); if (!card.hidden) $('.ln-go').focus({ preventScroll: true }); });
+  $('.ln-less').addEventListener('click', () => close(true));
+  [strip, card].forEach(box => box.querySelector('.ln-go').addEventListener('click', () => listen.toggle(tr)));
+  $('.ln-back').addEventListener('click', () => listen.to(tr, listen.at(tr) - 15));
+  $('.ln-fwd').addEventListener('click', () => listen.to(tr, listen.at(tr) + 15));
+  range.addEventListener('input', () => { dragging = true; paint(); });
+  range.addEventListener('change', () => { dragging = false; listen.to(tr, Number(range.value)); });
+  document.addEventListener('pointerdown', e => { if (!card.contains(e.target) && !strip.contains(e.target)) close(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) { e.stopPropagation(); close(true); } }, true);
+  addEventListener('resize', () => close());
+  addEventListener('hashchange', () => close());
+  document.addEventListener('listen', paint);
+  /* the page-by-page view is built after this runs; a page turn closes the card */
+  let page = null;
+  const watch = () => { place(); const n = document.querySelector('.bkcount')?.textContent ?? null; if (n !== page) { if (page !== null) close(); page = n; } };
+  new MutationObserver(watch).observe(document.body, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(watch).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  watch(); paint();
+}
+export const playerAssets = () => `${listenAssets()}<style>${MINI_CSS}</style>\n<script>(${mini})();</script>`;
 
 /* ---------- the audio file and the feeds ---------- */
 const live = async (read, id, today) => {
