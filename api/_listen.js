@@ -437,7 +437,7 @@ function listener() {
 function stay() {
   if (window.staying) return;
   window.staying = true;
-  const root = document.documentElement, ours = u => u.origin === location.origin && /^\/blog(\/[a-z0-9-]+)?$/.test(u.pathname);
+  const root = document.documentElement, ours = u => u.origin === location.origin && /^\/(blog(\/[a-z0-9-]+)?|credits)$/.test(u.pathname);
   const HEAD = 'style,meta[property],meta[name]:not([name=viewport]),link[rel=canonical],link[rel=alternate]';
   let shown = location.pathname + location.search, latest = 0;
   const keep = y => { try { history.replaceState({ ...history.state, stay: true, y }, ''); } catch {} };
@@ -450,8 +450,8 @@ function stay() {
       if (me !== latest) return;
       const to = new URL(r.url); to.hash = url.hash;
       const strip = doc.querySelector('.ln-mini');
-      /* only the list, and an article whose player is for what is playing */
-      if (!ours(to) || to.pathname !== '/blog' && (!strip || JSON.parse(strip.dataset.track).key !== window.listen.key())) return away();
+      /* only the list, the credits, and an article whose player is for what is playing */
+      if (!ours(to) || !/^\/(blog|credits)$/.test(to.pathname) && (!strip || JSON.parse(strip.dataset.track).key !== window.listen.key())) return away();
       const y = push ? 0 : history.state?.y || 0;
       if (push) { keep(scrollY); history.pushState({ stay: true }, '', to); }
       history.scrollRestoration = 'manual';
@@ -596,7 +596,10 @@ export const playerAssets = () => `${listenAssets()}<style>${MINI_CSS}</style>\n
 /* ---------- the audio file and the feeds ---------- */
 /* The credit a recording's music is licensed on ("music" in audio/index.json): one small line at the end of the article,
    and the same in the episode's description. "" for a recording without it. */
-export const musicCredit = a => a?.music ? `<p class="credit">Music: <a href="${esc(a.music.url)}">“${esc(a.music.title.replace(/\s*\(feat\.[^)]*\)/, ''))}”</a>, ${esc(a.music.by)} (<a href="${esc(a.music.licenceUrl)}">${esc(a.music.licence)}</a>, edited)</p>` : '';
+/* On the page it is one short line that leads to /credits, where the full notice the licence asks for is (CC BY 4.0,
+   3(a)(2), allows that). The feed's description carries it in full, since podcast apps do not show the page. */
+export const musicCredit = (a, id) => a?.music ? `<p class="credit"><a href="/credits?post=${id}">Music: “${esc(a.music.title.replace(/\s*\(feat\.[^)]*\)/, ''))}”, ${esc(a.music.by)}</a></p>` : '';
+export const creditNotice = m => `<p>“${esc(m.title)}” by ${esc(m.by)} (<a href="${esc(m.url)}">source</a>), licensed under <a href="${esc(m.licenceUrl)}">${esc(m.licence)}</a>. The music was edited: shortened and mixed with narration.</p>${m.also ? `\n<p>${esc(m.also)}.</p>` : ''}`;
 const musicNote = a => a.music ? `\n\nMusic: "${a.music.title}" by ${a.music.by}, ${a.music.licence}, edited. ${a.music.url} ${a.music.licenceUrl}${a.music.also ? ` ${a.music.also}.` : ''}` : '';
 const live = async (read, id, today) => {
   const stored = await read(`entries/${id}.json`), e = stored && JSON.parse(stored);

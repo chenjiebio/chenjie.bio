@@ -179,7 +179,7 @@ async function bilingualPage(req, res, e) {
   const links = Object.entries(LANGS).filter(([k]) => k === 'en' || e[k]).map(([k, l]) => ({ code: l.code, name: l.name, href: `/blog/${id}?lang=${k}`, current: k === asked }));
   const head = await articleHead(e, v, asked, L.date(e.date), links);
   const o = opening(e, v.html, asked === 'zh');
-  const music = asked === 'en' ? listen.musicCredit((await listen.audioIndex(file))[`${id}-en`]) : '';
+  const music = asked === 'en' ? listen.musicCredit((await listen.audioIndex(file))[`${id}-en`], id) : '';
   const body = `<p class="backtop" data-cut="${o.cut}">${backLink(L)}</p>${head}
 ${asked === 'zh' ? zhBody(o.html) : o.html}
 ${o.credit}${music}
@@ -351,7 +351,7 @@ async function blog(req, res) {
     const url = `${SITE}/blog/${e.id}`, zh = isZh(e);
     const meta = await previewTags(e, e, url, zh), head = await articleHead(e, e, zh ? 'zh' : 'en', long(e.date));
     const o = opening(e, e.html, zh);
-    const music = zh ? '' : listen.musicCredit((await listen.audioIndex(file))[`${e.id}-en`]);
+    const music = zh ? '' : listen.musicCredit((await listen.audioIndex(file))[`${e.id}-en`], e.id);
     const body = `<p class="backtop" data-cut="${o.cut}">${backLink(zh ? LANGS.zh : LANGS.en)}</p>${head}\n${o.html}\n${o.credit}${music}\n<p class="tags">${tagLinks(e)}</p>\n${shareRow(url, epTitle(e.id, e.title), zh)}`;
     return res.send(page(epTitle(e.id, e.title), asBook(zh ? body : curly(body)), 'post', false, { code: zh ? 'zh-CN' : 'en', meta, lead: wxPicture(e.id) }));
   }
@@ -377,6 +377,18 @@ async function blog(req, res) {
   const lang = top ? { code: 'en', meta: await previewTags(top, top, `${SITE}/blog`, isZh(top), 'website'), lead: wxPicture(top.id) } : undefined;
   const html = page(top ? epTitle(top.id, top.title) : title, body, 'allpubs', !notes, lang);
   res.send(home ? current(html, '/blog') : html);
+}
+
+/* /credits: the full notices for the music in the recordings. Reached from the line under an article, and nowhere else. */
+async function credits(req, res) {
+  const post = /^[a-z0-9-]{1,40}$/.test(req.query.post || '') ? req.query.post : '';
+  const music = Object.values(await listen.audioIndex(file)).map(a => a.music).filter(Boolean);
+  const notices = [...new Set(music.map(listen.creditNotice))].join('\n');
+  const body = `<p><a href="${post ? `/blog/${post}?lang=en` : '/blog'}">← Back</a></p>\n<h2>Music credits</h2>\n${notices}`;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.send(page('Music credits', body, 'post', false).replace('</head>', () => '<meta name="robots" content="noindex">\n</head>'));
 }
 
 async function feed(req, res) {
@@ -551,6 +563,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (op === 'blog') return await blog(req, res);
       if (op === 'feed') return await feed(req, res);
+      if (op === 'credits') return await credits(req, res);
       if (op === 'media') return await media(req, res);
       if (op === 'card') return await card(req, res);
       if (op === 'audio') return await listen.audio(req, res, file, today());
