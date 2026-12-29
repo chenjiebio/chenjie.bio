@@ -63,3 +63,5 @@ posts/_template.md
 .DS_Store
 .vercel
 .env*
+!/nav.css
+!/nav.js

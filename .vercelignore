@@ -17,3 +17,5 @@
 !/package-lock.json
 /gallery/me.png
 .DS_Store
+!/nav.css
+!/nav.js

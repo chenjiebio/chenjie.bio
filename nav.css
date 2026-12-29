@@ -1,0 +1,18 @@
+/* The navigation, the same on every page: the selected item is the only filled one, and the phone menu fills the screen. */
+html:not(.bk){scrollbar-gutter:stable}
+html body nav .links a{text-decoration:none;-webkit-tap-highlight-color:transparent}
+html body nav .links a:hover{background:transparent;color:var(--berry)}
+@media(hover:hover){html body nav .links a:hover{background:rgba(189,0,92,.08)}}
+html body nav .links a:focus-visible{outline:2px solid var(--berry);outline-offset:-5px}
+html body nav .links a[aria-current]{background:var(--berry);color:#fff}
+html body nav .links a[aria-current]:focus-visible{outline-color:#fff}
+@media(max-width:1150px){
+  html.menu-open{overflow:hidden;overscroll-behavior:none}
+  html body nav.open{position:fixed;top:0;left:0;right:0;bottom:auto;z-index:1000;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:56px minmax(0,1fr);align-content:stretch;align-items:stretch;box-sizing:border-box;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--cream);backdrop-filter:none;-webkit-backdrop-filter:none;border:0}
+  html body nav.open .logo{justify-self:start;align-self:center}
+  html body nav.open .menu{align-self:center}
+  /* the bar leaves the page while the menu covers it: keep its place, so nothing behind moves */
+  html.menu-open body{padding-top:var(--bar,56px)}
+  html body nav.open .links{position:static;grid-column:1/-1;display:flex;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain;border:0;box-shadow:none;background:var(--cream)}
+  html body nav.open .links a{flex:1 0 44px;display:flex;align-items:center;box-sizing:border-box;min-height:44px;padding-top:0;padding-bottom:0;font-size:clamp(.82rem,1.9vh,1.05rem)}
+}
