@@ -441,15 +441,16 @@ const MINI_CSS = `.ln-mini,.ln-card{font:400 13px/1.2 Inter,"PingFang SC","Micro
 /* without the page-by-page view there is no bottom line to sit in */
 .ln-mini.loose{position:fixed;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:20}
 html.bk .bkfoot .ln-mini{margin-right:8px}
-.ln-card{position:fixed;z-index:30;box-sizing:border-box;width:min(360px,calc(100vw - 24px));padding:14px 16px 10px;background:var(--cream);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(20,20,20,.08)}
-.ln-head{display:flex;align-items:center;gap:12px}.ln-head img{flex:none;width:48px;height:48px;border-radius:4px}.ln-head img[src=""]{display:none}
-.ln-head b{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:400 16px/1.25 Newsreader,Georgia,"Songti SC",serif}
-.ln-card .ln-less{flex:none;align-self:flex-start;width:32px;height:32px;margin:-6px -8px 0 0;color:var(--mute)}
-.ln-card input{display:block;width:100%;height:32px;margin:6px 0 0;padding:0;accent-color:var(--berry);background:transparent;border:0;cursor:pointer}
-.ln-times{display:flex;justify-content:space-between;color:var(--mute);font-size:12px}
-.ln-ctl{display:grid;grid-template-columns:1fr auto auto auto 1fr;align-items:center;gap:8px;margin-top:2px}
-.ln-ctl button{width:44px;height:44px}.ln-ctl .ln-go{background:var(--berry);color:#fff}.ln-ctl [data-speed]{justify-self:start;color:var(--mute);font-size:12px}
-.ln-ctl svg{width:22px;height:22px}.ln-ctl text{fill:currentColor;stroke:none;font:600 7.5px Inter,sans-serif}`;
+/* opened, it stays on the bottom line and runs leftwards, so it never covers the text */
+.ln-card{position:fixed;z-index:30;box-sizing:border-box;display:flex;align-items:center;gap:4px;height:42px;width:min(600px,calc(100vw - 24px));padding:0 6px;background:var(--cream);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 10px rgba(20,20,20,.07)}
+.ln-head,.ln-ctl,.ln-times{display:contents}.ln-head img,.ln-head b,.ln-ctl>span{display:none}
+.ln-card button{flex:none;width:34px;height:34px}.ln-card .ln-less{order:8;color:var(--mute)}
+.ln-back{order:1}.ln-ctl .ln-go{order:2;width:32px;height:32px;background:var(--berry);color:#fff}.ln-fwd{order:3}
+.ln-times span{order:4;flex:none;color:var(--mute);font-size:12px;white-space:nowrap}.ln-times span:first-child{margin-left:4px;min-width:30px;text-align:right}.ln-times span+span{order:6}
+.ln-card input{order:5;flex:1;min-width:0;height:32px;margin:0 4px;padding:0;accent-color:var(--berry);background:transparent;border:0;cursor:pointer}
+.ln-ctl [data-speed]{order:7;color:var(--mute);font-size:12px}
+@media(max-width:519px){.ln-card{gap:0}.ln-times span+span{display:none}.ln-card button{width:32px}}
+.ln-ctl svg{width:20px;height:20px}.ln-ctl text{fill:currentColor;stroke:none;font:600 7.5px Inter,sans-serif}`;
 const SKIP = (path, n) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="line"><path d="${path}"/><text x="12" y="15.5" text-anchor="middle">${n}</text></svg>`;
 const WORDS = {
   en: { player: 'Audio player', back: 'Back 15 seconds', fwd: 'Forward 15 seconds', seek: 'Position', speed: 'Playback speed', more: 'Open player', less: 'Minimize player' },
@@ -459,7 +460,7 @@ function miniPlayer(p) {
   const T = WORDS[p.lang], t = TEXT[p.lang], go = `<button type="button" class="ln-go" aria-label="${t.play}">${PLAY}${PAUSE}</button>`;
   return `<div class="ln-mini" lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}" data-track="${esc(JSON.stringify(track(p)))}" data-length="${t.min(minutes(p.audio.duration))}">${go}<span>${t.min(minutes(p.audio.duration))}</span><button type="button" class="ln-more" aria-expanded="false" aria-label="${T.more}" title="${T.more}">${svg('M6 15l6-6 6 6', ' class="line"')}</button></div>
 <section class="ln-card player" lang="${p.lang === 'zh' ? 'zh-CN' : 'en'}" aria-label="${T.player}" hidden>
-<div class="ln-head"><img src="${p.cover ? p.cover.small : ''}" alt=""><b>${esc(p.main)}</b><button type="button" class="ln-less" aria-label="${T.less}" title="${T.less}">${svg('M6 12h12', ' class="line"')}</button></div>
+<div class="ln-head"><img src="${p.cover ? p.cover.small : ''}" alt=""><b>${esc(p.main)}</b><button type="button" class="ln-less" aria-label="${T.less}" title="${T.less}">${svg('M9 6l6 6-6 6', ' class="line"')}</button></div>
 <input type="range" min="0" max="${p.audio.duration}" step="1" value="0" aria-label="${T.seek}">
 <div class="ln-times"><span></span><span></span></div>
 <div class="ln-ctl"><button type="button" data-speed aria-label="${T.speed}">1×</button><button type="button" class="ln-back" aria-label="${T.back}">${SKIP('M4.5 9a8.5 8.5 0 1 1-.9 5M4.5 4v5h5', 15)}</button>${go}<button type="button" class="ln-fwd" aria-label="${T.fwd}">${SKIP('M19.5 9a8.5 8.5 0 1 0 .9 5M19.5 4v5h-5', 15)}</button><span></span></div></section>`;
@@ -491,8 +492,12 @@ function mini() {
     card.hidden = !yes; more.setAttribute('aria-expanded', String(yes));
     if (!yes) return;
     const r = strip.getBoundingClientRect(), w = document.documentElement.clientWidth;
-    card.style.right = Math.max(12, Math.min(w - card.offsetWidth - 12, w - r.right)) + 'px';
-    card.style.bottom = Math.max(12, innerHeight - r.top + 8) + 'px';
+    /* over the strip, its right edge where the strip's is */
+    /* where that would leave no room for the position bar (a phone), it takes the whole bottom line */
+    const right = r.right - 12 < 420 ? 12 : Math.max(12, w - r.right);
+    card.style.right = right + 'px';
+    card.style.width = Math.min(600, w - right - 12) + 'px';
+    card.style.bottom = Math.max(4, innerHeight - r.bottom - (card.offsetHeight - r.height) / 2) + 'px';
   };
   const close = (back = false) => { if (card.hidden) return; const inside = card.contains(document.activeElement); open(false); if (back || inside) more.focus({ preventScroll: true }); };
   more.addEventListener('click', () => { open(card.hidden); if (!card.hidden) $('.ln-go').focus({ preventScroll: true }); });
