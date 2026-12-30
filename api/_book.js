@@ -92,6 +92,11 @@ html.bk .post .tags:empty{display:none}
 html.bk .post>.share{break-inside:avoid;break-before:avoid}
 html.bk .post figure.bk-last{margin-bottom:0}
 html.bk .post figure.bk-last img{margin-left:0;margin-right:0}
+html.bk .post figure.bk-last figcaption{text-align:left;text-wrap:wrap}
+/* where the last picture has to give way, the space between it, its caption and the rows under it closes up first */
+html.bk .post figure.bk-tight figcaption{margin-top:6px}html.bk .post>.share.bk-tight{margin-top:10px;padding-top:4px}html.bk .post>.credit.bk-tight{margin-top:6px}
+/* a title in another language keeps its italics in Chinese text */
+html.bk .post:lang(zh) em[lang=en]{font-style:italic;font-family:Newsreader,Georgia,serif}
 /* when even a smaller picture leaves no room: two words, each opening its menu */
 html.bk .bksaid{display:block;position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 html.bk .bktop,html.bk .bkfoot{display:flex;position:fixed;z-index:19;left:var(--bk-from,0px);right:0;align-items:center;justify-content:space-between;gap:8px;font:400 .84rem/1 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--mute);padding:0 calc(var(--bk-side) - 12px)}
@@ -449,9 +454,9 @@ function book() {
     main.querySelectorAll('.er,.el,.bk-rag').forEach(e => e.classList.remove('er', 'el', 'bk-rag'));
     for (const e of main.querySelectorAll(':scope > .arthead, :scope > figure, :scope > pre, :scope > iframe, :scope > img')) e.style.marginBottom = e.style.paddingBottom = '';
     main.querySelectorAll(':scope > h2, :scope > p').forEach(e => { e.style.marginTop = ''; });
-    main.querySelectorAll('.bk-break,.bk-last').forEach(e => e.classList.remove('bk-break', 'bk-last'));
-    for (const e of main.querySelectorAll(':scope > .share, :scope > .credit, :scope > p.small')) e.style.width = '';
-    main.querySelectorAll('img').forEach(i => { i.style.maxHeight = ''; });
+    main.querySelectorAll('.bk-break,.bk-last,.bk-tight').forEach(e => e.classList.remove('bk-break', 'bk-last', 'bk-tight'));
+    for (const e of main.querySelectorAll(':scope > .share, :scope > .credit, :scope > p.small')) e.style.width = e.style.marginLeft = e.style.marginRight = '';
+    main.querySelectorAll('img').forEach(i => { i.style.maxHeight = i.style.width = ''; });
     main.querySelectorAll('figcaption').forEach(c => c.removeAttribute('style'));
   }
   function layout() {
@@ -536,8 +541,8 @@ function book() {
       size();
     }
   }
-  /* The block at the end: under the last picture (which gives up some height for it) or the last paragraph, never a
-     page of its own. */
+  /* The block at the end: under the last picture (which takes the room the page really has left) or the last
+     paragraph, never a page of its own. */
   const shareBox = main.querySelector(':scope > .share');
   const tail = shareBox ? blocks.indexOf(shareBox) : -1;
   /* the platforms the phone's own share sheet also offers make way when the row is too narrow */
@@ -564,35 +569,64 @@ function book() {
     const tap = () => parseFloat(shareBox && getComputedStyle(shareBox).getPropertyValue('--tap')) || 40, need = () => 6 * tap() - (tap() - 18);
     const rest = () => blocks.slice(from).filter(e => e.getClientRects().length);
     const under = () => { const c = lastColumn(last); return rest().every(e => [...e.getClientRects()].every(r => column(r) === c)); };
-    const align = () => {
-      const width = picture ? Math.max(need(), picture.getBoundingClientRect().width) + 'px' : '';
-      for (const e of blocks.slice(from)) if (e.matches('.share, .credit, p.small')) e.style.width = width;
-      /* the caption follows the picture's width as it is now, also after a height that was tried and given up */
-      const caption = last.querySelector?.('figcaption');
-      if (picture && caption) { caption.style.marginLeft = caption.style.marginRight = '0'; caption.style.width = Math.max(Math.min(240, last.clientWidth), picture.getBoundingClientRect().width) + 'px'; }
+    if (!picture) {
+      trim();
+      if (!under()) { last.classList.add('bk-break'); trim(); }
+      return;
+    }
+    /* the picture, its caption and the rows under it: one block with one left edge, in the middle of the column when
+       the picture is narrower than that */
+    const caption = last.querySelector('figcaption'), rows = blocks.slice(from).filter(e => e.matches('.share, .credit, p.small'));
+    let full = 0;
+    const size = w => {
+      picture.style.width = w + 'px';
+      for (const e of [picture, caption, ...rows]) {
+        if (!e) continue;
+        if (e !== picture) e.style.width = Math.max(w, Math.min(need(), full)) + 'px';
+        e.style.marginLeft = e.style.marginRight = 'auto';
+      }
       trim();
     };
-    /* try the picture at ever smaller heights, but not narrower than what has to fit beside it */
-    const shrink = narrowest => {
-      if (under()) return true;
-      if (!picture) return false;
-      const ratio = picture.naturalWidth / picture.naturalHeight || 1.6;
-      for (let height = picture.getBoundingClientRect().height - 16; height * ratio >= narrowest; height -= 16) {
-        picture.style.maxHeight = height + 'px';
-        align();
-        if (under()) return true;
+    last.classList.add('bk-last');
+    picture.style.maxHeight = 'none';
+    /* nothing follows on the line grid here: the space that snapped the picture to it goes to the picture */
+    last.style.marginBottom = last.style.paddingBottom = '';
+    full = last.clientWidth;
+    /* does it all end on page c, at this width? */
+    const fits = (w, c) => { size(w); return firstColumn(last) === c && lastColumn(last) === c && under(); };
+    const widest = (narrowest, c) => {
+      if (!fits(narrowest, c)) return false;
+      if (fits(full, c)) return true;
+      const search = (low, high) => { while (high - low > 1) { const mid = (low + high) >> 1; if (fits(mid, c)) low = mid; else high = mid; } return low; };
+      let low = search(narrowest, full);
+      /* a picture wide enough for its caption on one line gains that line's height, so more may fit past the first
+         width that did not */
+      if (caption) {
+        caption.style.width = 'max-content';
+        const line = Math.ceil(caption.getBoundingClientRect().width) + 1;
+        if (line > low && line < full && fits(line, c)) low = search(line, full);
       }
-      return false;
+      size(low);
+      return true;
     };
-    if (picture) last.classList.add('bk-last');
-    align();
-    const full = picture?.style.maxHeight || '';
-    if (shrink(need())) return;
-    /* the page is full of text: the picture goes over with the row, so the row is never alone */
-    if (picture) picture.style.maxHeight = full;
-    last.classList.add('bk-break'); align();
-    if (shrink(need())) return;
-    if (picture) { const row = getComputedStyle(shareBox); picture.style.maxHeight = full; fit(last, h - shareBox.offsetHeight - parseFloat(row.marginTop) - parseFloat(row.marginBottom) - 16); align(); }
+    const tight = () => [last, ...rows].forEach(e => e.classList.add('bk-tight'));
+    let before = k - 1;
+    while (before > 0 && lastColumn(blocks[before]) === null) before--;
+    const page = lastColumn(blocks[before]) ?? 0;
+    if (fits(full, page)) return;
+    tight();
+    const narrowest = Math.min(need(), full);
+    if (widest(narrowest, page)) return;
+    /* the page is full of text: the picture goes over with the rows, so they are never alone */
+    last.classList.add('bk-break');
+    size(narrowest);
+    const next = firstColumn(last);
+    if (widest(narrowest, next)) return;
+    /* too low a window even for that (a phone on its side): the picture as large as its own page allows */
+    picture.style.width = '';
+    picture.style.maxHeight = '';
+    fit(last, h);
+    size(Math.floor(picture.getBoundingClientRect().width));
   }
 
   /* ---------- turning ---------- */

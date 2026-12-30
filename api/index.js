@@ -384,11 +384,13 @@ async function credits(req, res) {
   const post = /^[a-z0-9-]{1,40}$/.test(req.query.post || '') ? req.query.post : '';
   const music = Object.values(await listen.audioIndex(file)).map(a => a.music).filter(Boolean);
   const notices = [...new Set(music.map(listen.creditNotice))].join('\n');
-  const body = `<p><a href="${post ? `/blog/${post}?lang=en` : '/blog'}">← Back</a></p>\n<h2>Music credits</h2>\n${notices}`;
+  /* pictures whose caption names no owner (content/picture-credits.json: { "<post-id>": ["…"] }) */
+  const pictures = Object.values(JSON.parse(await file('picture-credits.json') || '{}')).flat().map(t => `<p>${t}</p>`).join('\n');
+  const body = `<p><a href="${post ? `/blog/${post}?lang=en` : '/blog'}">← Back</a></p>\n<h2>Music credits</h2>\n${notices}${pictures ? `\n<h2>Picture credits</h2>\n${pictures}` : ''}`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex');
-  res.send(page('Music credits', body, 'post', false).replace('</head>', () => '<meta name="robots" content="noindex">\n</head>'));
+  res.send(page('Credits', body, 'post', false).replace('</head>', () => '<meta name="robots" content="noindex">\n</head>'));
 }
 
 async function feed(req, res) {
